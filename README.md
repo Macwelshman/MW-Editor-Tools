@@ -1,14 +1,14 @@
 # MW Editor Tools
 
-Tools for the **Cities: Skylines II Asset Editor**. **0.4.259** is a prerelease. The validated release is **0.4.257**.
+Tools for the **Cities: Skylines II Asset Editor**. **0.4.260** is a prerelease. The validated release is **0.4.257**.
 
-**[Download the installer or manual ZIP](https://github.com/Macwelshman/MW-Editor-Tools/releases/tag/v0.4.259)** · **[User manual](docs/USER_MANUAL.md)** · **[PDF manual](output/pdf/MW-Editor-Tools-User-Manual-0.4.259.pdf)**
+**[Download the installer or manual ZIP](https://github.com/Macwelshman/MW-Editor-Tools/releases/tag/v0.4.260)** · **[User manual](docs/USER_MANUAL.md)** · **[PDF manual](output/pdf/MW-Editor-Tools-User-Manual-0.4.260.pdf)**
 
 Close Cities: Skylines II before installing. The unsigned .NET Framework 4.8 installer backs up the existing mod folder and verifies installed files. It installs into the current user's Mods folder and does not change game files.
 
-## 0.4.259 prerelease
+## 0.4.260 prerelease
 
-Colour paste, component paste and element replacement use the immediate workflows from 0.4.257. All 37 managed suites and 18 UI scripts passed. Native editor acceptance for 0.4.259 is pending.
+Supports the Cities: Skylines II 1.6.4f1 assemblies reviewed on 10 November 2026. Native checks passed for component confirmation, filtered surface selection and list Undo through the toolbar. The user confirmed surface replacement and its Undo after the surface matcher fix.
 
 ## What’s new since 0.4.180
 
@@ -25,7 +25,7 @@ Colour paste, component paste and element replacement use the immediate workflow
 - **Recovery:** guarded bound-network, spawn/access marker and supported native bike-rack improvements, retaining companion/reference checks and the shared last-action Undo.
 - **Compatibility and diagnostics:** optional Asset Icon Creator integration, patch conflict isolation, tab error recovery and quieter successful-operation logging.
 
-See [release notes](docs/RELEASE_NOTES_0.4.259.md) for scope and validation. Proposed precision transforms, group selection, duplication and filtered deletion tools are not included.
+See [release notes](docs/RELEASE_NOTES_0.4.260.md) for scope and validation. Proposed precision transforms, group selection, duplication and filtered deletion tools are not included.
 
 The shared window contains **Replacer**, **Components**, **Colours** and **Multi-Save**, with **Undo** in its header. Click the coloured diamond icon to open or close it. Drag its header to move it; the position is remembered. Workspace **Save All** starts Multi-Save; its tab shows results and details.
 
@@ -59,7 +59,7 @@ Undo does not cover network moves, standalone network/junction recovery, whole-p
 
 VERIFIED-RUNTIME: user accepted 0.4.251 selection, highlighting and replacement/Undo. The recorded session includes single and seven-element batch replacement/Undo. This does not establish a fresh dedicated surface material/rebuild/save-reopen pass or exhaustive mod compatibility. See [native acceptance](docs/evidence/release-review-0.4.251/native-acceptance/README.md).
 
-Use disposable asset copies for validation. Review [release readiness](docs/REGRESSION_AUDIT_0.4.259.md), [release notes](docs/RELEASE_NOTES_0.4.259.md), [component transfer scope](docs/PHASE5_0.4.160_COMPONENT_SETTINGS.md) and [current project status](PROJECT_STATUS.md).
+Use disposable asset copies for validation. Review [release readiness](docs/evidence/compatibility-20261110.md), [release notes](docs/RELEASE_NOTES_0.4.260.md), [component transfer scope](docs/PHASE5_0.4.160_COMPONENT_SETTINGS.md) and [current project status](PROJECT_STATUS.md).
 
 ## Build and checks
 

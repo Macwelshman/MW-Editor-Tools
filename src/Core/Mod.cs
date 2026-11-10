@@ -10,6 +10,7 @@ namespace MW.EditorTools
     public sealed class Mod : IMod
     {
         internal static readonly ILog Log = LogManager.GetLogger("MWEditorTools").SetShowsErrorsInUI(true);
+        private ListRecovery recovery;
         private GameObject host; private MW.EditorTools.UI.EditorToolsUISystem ui;
         private MW.EditorTools.Modules.MultiSave.MultiSaveSystem multiSave;
         private MW.EditorTools.Modules.ColourVariations.MWUISystem colours;
@@ -62,20 +63,38 @@ namespace MW.EditorTools
                     Cleanup(() => protection.Release(), "partial component confirmation");
                     Log.Error(error, "Component confirmation unavailable; other editor tools remain active. Vanilla component removal is unprotected.");
                 }
-                try { host.AddComponent<ListRecovery>().Initialize(updateSystem.World, settings, context); }
+                try
+                {
+                    var incompatibility = ListRecovery.CompatibilityFailure();
+                    if (incompatibility != null)
+                        Log.Warn("List recovery and Undo unavailable. " + incompatibility);
+                    else
+                    {
+                        recovery = host.AddComponent<ListRecovery>();
+                        recovery.Initialize(updateSystem.World, settings, context);
+                    }
+                }
                 catch (Exception error)
                 {
-                    host.GetComponent<ListRecovery>()?.Release();
+                    var partialRecovery = recovery;
+                    recovery = null;
+                    Cleanup(() => partialRecovery?.Release(), "partial list recovery");
                     Log.Error(error, "List recovery is unavailable; other editor tools remain active.");
                 }
                 ui = updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.UI.EditorToolsUISystem>();
-                ui.Initialize(settings, context, host.GetComponent<ListRecovery>(), protection);
+                ui.Initialize(settings, context, recovery, protection);
                 updateSystem.UpdateAt<MW.EditorTools.UI.EditorToolsUISystem>(SystemUpdatePhase.UIUpdate);
                 try {
-                    targeting=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.Targeting.EditorTargetingTool>();
-                    targeting.Initialize(context,host.GetComponent<ListRecovery>(),()=>ui?.ComponentCommandAllowed==true);
-                    targetingEditGuard=new MW.EditorTools.Modules.Targeting.TargetingEditGuard(targeting);
-                    updateSystem.UpdateAt<MW.EditorTools.Modules.Targeting.EditorTargetingTool>(SystemUpdatePhase.ToolUpdate);
+                    var incompatibility = MW.EditorTools.Modules.Targeting.EditorTargetingTool.CompatibilityFailure();
+                    if (incompatibility != null)
+                        Log.Warn("Filtered targeting unavailable. " + incompatibility);
+                    else
+                    {
+                        targeting=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.Targeting.EditorTargetingTool>();
+                        targeting.Initialize(context,recovery,()=>ui?.ComponentCommandAllowed==true);
+                        targetingEditGuard=new MW.EditorTools.Modules.Targeting.TargetingEditGuard(targeting);
+                        updateSystem.UpdateAt<MW.EditorTools.Modules.Targeting.EditorTargetingTool>(SystemUpdatePhase.ToolUpdate);
+                    }
                 } catch(Exception error) {
                     Cleanup(()=>targetingEditGuard?.Dispose(),"partial targeting edit guard");targetingEditGuard=null;
                     Cleanup(()=>targeting?.Release(),"partial targeting");targeting=null;
@@ -93,9 +112,9 @@ namespace MW.EditorTools
                 }
                 try {
                     propReplacer=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>();
-                    propReplacer.Initialize(context,()=>host?.GetComponent<ListRecovery>()?.ClearHistory(),()=>ui?.ClipboardShortcutAllowed==true);
-                    propReplacer.CanRecordUndo=()=>host?.GetComponent<ListRecovery>()?.CanRecordReplacementUndo==true;
-                    propReplacer.RecordUndo=action=>host.GetComponent<ListRecovery>().RecordReplacementUndo(action);
+                    propReplacer.Initialize(context,()=>recovery?.ClearHistory(),()=>ui?.ClipboardShortcutAllowed==true);
+                    propReplacer.CanRecordUndo=()=>recovery?.CanRecordReplacementUndo==true;
+                    propReplacer.RecordUndo=action=>recovery?.RecordReplacementUndo(action);
                     updateSystem.UpdateAt<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>(SystemUpdatePhase.UIUpdate);
                 } catch(Exception error){if(propReplacer!=null)propReplacer.Enabled=false;propReplacer=null;Log.Error(error,"Prop Replacer unavailable; other editor tools remain active.");}
                 if(propReplacer!=null)try {
@@ -105,7 +124,7 @@ namespace MW.EditorTools
                 }catch(Exception error){Cleanup(()=>surfaceRenderer?.Release(),"partial surface renderer");surfaceRenderer=null;Log.Error(error,"Surface replacement renderer unavailable; other editor tools remain active.");}
                 try {
                     componentTool = updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.ComponentManager.Systems.ComponentToolSystem>();
-                    componentTool.Initialize(()=>host?.GetComponent<ListRecovery>()?.ClearHistory(),()=>ui?.ComponentCommandAllowed==true);
+                    componentTool.Initialize(()=>recovery?.ClearHistory(),()=>ui?.ComponentCommandAllowed==true);
                     componentTool.Enabled = true;
                     updateSystem.UpdateAt<MW.EditorTools.Modules.ComponentManager.Systems.ComponentToolSystem>(SystemUpdatePhase.UIUpdate);
                     Log.Info("MW Editor Tools: component transfer engine integrated in the shared Components tab.");
@@ -117,9 +136,9 @@ namespace MW.EditorTools
                 try {
                     multiSave = updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.MultiSave.MultiSaveSystem>();
                     multiSave.BlockReason = () => context.DialogBusy ? "Close the open editor dialog before saving." :
-                        host?.GetComponent<ListRecovery>()?.OperationBusy==true ? "Wait for the current recovery operation before saving." : null;
+                        recovery?.OperationBusy==true ? "Wait for the current recovery operation before saving." : null;
                     multiSave.Enabled = true;
-                    host.GetComponent<ListRecovery>()?.SetSaveBusy(() => multiSave?.IsBusy==true);
+                    recovery?.SetSaveBusy(() => multiSave?.IsBusy==true);
                     updateSystem.UpdateAt<MW.EditorTools.Modules.MultiSave.MultiSaveSystem>(SystemUpdatePhase.UIUpdate);
                 } catch(Exception error) {
                     if(multiSave!=null)multiSave.Enabled=false;
@@ -131,8 +150,8 @@ namespace MW.EditorTools
                     colourWindow=host.AddComponent<MW.EditorTools.Modules.ColourVariations.PaletteWindow>();
                     colourWindow.BlockReason=()=>context.DialogBusy?"Close the open dialog before editing colours.":
                         multiSave?.IsBusy==true?"Wait for saving to finish before editing colours.":
-                        host?.GetComponent<ListRecovery>()?.OperationBusy==true?"Wait for recovery to finish before editing colours.":null;
-                    colourWindow.BeforeWrite=()=>host?.GetComponent<ListRecovery>()?.ClearHistory();
+                        recovery?.OperationBusy==true?"Wait for recovery to finish before editing colours.":null;
+                    colourWindow.BeforeWrite=()=>recovery?.ClearHistory();
                     MW.EditorTools.Modules.ColourVariations.PaletteWindow.Instance=colourWindow;
                     colours=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.ColourVariations.MWUISystem>();
                     colours.Enabled=true;
@@ -145,7 +164,7 @@ namespace MW.EditorTools
                     Log.Error(error,"Colours unavailable; other editor tools remain active.");
                 }
                 try {
-                    options = new MW.EditorTools.Settings.EditorToolsOptions(this, settings, host.GetComponent<ListRecovery>(), ui.ResetWindowPosition, environmentSettings);
+                    options = new MW.EditorTools.Settings.EditorToolsOptions(this, settings, recovery, ui.ResetWindowPosition, environmentSettings);
                     options.RegisterKeyBindings();
                     // Registration supplies native recording widgets only. Recovery
                     // still dispatches through the existing guarded polling policy.
@@ -194,7 +213,8 @@ namespace MW.EditorTools
             Cleanup(() => oldUi?.Release(), "shared UI");
             var oldHost = host; host = null;
             if (oldHost == null) return;
-            Cleanup(() => oldHost.GetComponent<ListRecovery>()?.Release(), "list recovery");
+            var oldRecovery = recovery; recovery = null;
+            Cleanup(() => oldRecovery?.Release(), "list recovery");
             Cleanup(() => oldHost.GetComponent<ComponentConfirmation>()?.Release(), "component confirmation");
             Cleanup(() => oldHost.GetComponent<MW.EditorTools.Modules.Compatibility.AssetIconCreatorCompatibility>()?.Release(), "Asset Icon Creator compatibility");
             Cleanup(() => UnityEngine.Object.Destroy(oldHost), "host");

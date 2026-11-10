@@ -47,10 +47,8 @@ internal static class Program
         }
         em.SetBuffer(Id(10), new Game.Objects.SubObject { m_SubObject = Id(1) }, new Game.Objects.SubObject { m_SubObject = Id(2) });
         var context = new EditorContextService { Asset = root }; var recovery = new ListRecovery { World=world }; var recoverySlot = recovery.UndoSlot; bool allowed = true;
-        bool rejectedBuild = false;
-        try { tool.Initialize(context, recovery, () => allowed); } catch (NotSupportedException) { rejectedBuild = true; }
-        Check(rejectedBuild, "unverified game assembly refuses initialization");
-        Set(tool, "context", context); Set(tool, "recovery", recovery); Set(tool, "allowed", (Func<bool>)(() => allowed));
+        Check(EditorTargetingTool.CompatibilityFailure()?.Contains("MVID") == true, "unverified game assembly is rejected by preflight");
+        tool.Initialize(context, recovery, () => allowed);
         Check(tool.GetState().available && !tool.GetState().active, "targeting available without activation");
         var wire = Newtonsoft.Json.Linq.JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new { targeting = tool.GetState() }));
         Check((bool)wire["targeting"]["available"] && !(bool)wire["targeting"]["active"] && ((string)wire["targeting"]["status"]).Length > 0, "wire snapshot retains nested targeting availability and reason");

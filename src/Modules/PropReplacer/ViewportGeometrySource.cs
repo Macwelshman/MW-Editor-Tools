@@ -27,10 +27,12 @@ namespace MW.EditorTools.Modules.PropReplacer {
             return result;
         }
         internal static bool AreaMatches(ObjectSubAreaInfo row,PrefabBase prefab,float3[] positions,LocalNodeCache[] cache) {
+            var parentMeshes = row?.m_ParentMeshes;
+            bool hasParentMeshes = parentMeshes != null && parentMeshes.Length != 0;
             if(row==null||ReferenceEquals(prefab,null)||!ReferenceEquals(row.m_AreaPrefab,prefab)||positions==null||cache==null||cache.Length!=positions.Length||
                 row.m_NodePositions==null||row.m_NodePositions.Length!=positions.Length||
-                (row.m_ParentMeshes!=null&&row.m_ParentMeshes.Length!=positions.Length))return false;
-            for(int i=0;i<positions.Length;i++)if(!Near(row.m_NodePositions[i],positions[i])||(row.m_ParentMeshes==null?-1:row.m_ParentMeshes[i])!=cache[i].m_ParentMesh)return false;
+                (hasParentMeshes&&parentMeshes.Length!=positions.Length))return false;
+            for(int i=0;i<positions.Length;i++)if(!Near(row.m_NodePositions[i],positions[i])||(hasParentMeshes?parentMeshes[i]:-1)!=cache[i].m_ParentMesh)return false;
             return true;
         }
         internal static Bezier4x3 Curve(Bezier4x3 world,Bezier4x3? cache,Game.Objects.Transform owner)=>new Bezier4x3 {

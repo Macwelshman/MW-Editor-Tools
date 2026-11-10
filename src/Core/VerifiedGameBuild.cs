@@ -18,15 +18,27 @@ namespace MW.EditorTools
         private static readonly Guid StableUnityCollections = new Guid("f4ddbc30-cb47-4061-9107-4a184ca0481e");
         private static readonly Guid PerformanceUnityCollections = new Guid("249ce684-a5c2-4e09-bd3b-cb6d8d7a862e");
 
-        internal static bool Game(Guid game) => game == StableGame || game == PerformanceGame;
+        // November installed profile. See docs/evidence/compatibility-20261110.md.
+        private static readonly Guid CurrentGame = new Guid("46198354-d4f9-4d23-bf32-7e3c085d8b92");
+        private static readonly Guid CurrentEntities = new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41");
+        private static readonly Guid CurrentCore = new Guid("4e1271d0-ee7e-4fff-afd8-c460d5ad5c2d");
+        private static readonly Guid CurrentCollections = new Guid("1817618d-5b2d-40eb-9904-1021cd3b6e28");
+        private static readonly Guid CurrentUnityCollections = new Guid("4951ab81-44ac-480a-9dbc-bef7fda2a8c4");
+
+        internal static bool Environment(Guid game, Guid entities) => Recovery(game, entities);
+
+        internal static bool Game(Guid game) => game == StableGame || game == PerformanceGame || game == CurrentGame;
         internal static bool Recovery(Guid game, Guid entities) =>
             game == StableGame && entities == StableEntities ||
-            game == PerformanceGame && entities == PerformanceEntities;
+            game == PerformanceGame && entities == PerformanceEntities ||
+            game == CurrentGame && entities == CurrentEntities;
         internal static bool Outlines(Guid game, Guid core) =>
             game == StableGame && core == StableCore ||
-            game == PerformanceGame && core == PerformanceCore;
+            game == PerformanceGame && core == PerformanceCore ||
+            game == CurrentGame && core == CurrentCore;
         internal static bool AreaCollections(Guid game, Guid collections, Guid unityCollections) =>
             game == StableGame && collections == StableCollections && unityCollections == StableUnityCollections ||
-            game == PerformanceGame && collections == PerformanceCollections && unityCollections == PerformanceUnityCollections;
+            game == PerformanceGame && collections == PerformanceCollections && unityCollections == PerformanceUnityCollections ||
+            game == CurrentGame && collections == CurrentCollections && unityCollections == CurrentUnityCollections;
     }
 }

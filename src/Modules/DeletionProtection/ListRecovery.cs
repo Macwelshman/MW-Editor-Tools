@@ -130,13 +130,23 @@ namespace MW.EditorTools.Modules.DeletionProtection
             internal int Frame;
         }
 
+        internal static string CompatibilityFailure()
+        {
+            if (active != null) return "Another list recovery instance is already active.";
+            var game = typeof(InspectorPanelSystem).Module.ModuleVersionId;
+            var entities = typeof(World).Module.ModuleVersionId;
+            if (!VerifiedGameBuild.Recovery(game, entities))
+                return $"Recovery behavior has not been verified for Game MVID {game:D} and Unity.Entities MVID {entities:D}.";
+            var harmonyVersion = typeof(Harmony).Assembly.GetName().Version;
+            if (harmonyVersion != new System.Version(2, 4, 2, 0))
+                return $"Recovery requires Harmony 2.4.2.0. Loaded Harmony is {harmonyVersion}.";
+            return null;
+        }
+
         internal void Initialize(World modWorld, EditorToolsSettings options, EditorContextService editorContext)
         {
             settings = options; context = editorContext; history.SetDepth(settings.historyDepth);
             world = modWorld; thread = Thread.CurrentThread.ManagedThreadId;
-            if (active != null || !VerifiedGameBuild.Recovery(typeof(InspectorPanelSystem).Module.ModuleVersionId, typeof(World).Module.ModuleVersionId) ||
-                typeof(Harmony).Assembly.GetName().Version != new System.Version(2, 4, 2, 0))
-                throw new NotSupportedException("Unverified recovery runtime.");
             parentField = Field(typeof(InspectorPanelSystem), "m_ParentObject");
             sectionObjects = Field(typeof(InspectorPanelSystem), "m_SectionObjects");
             dialogCallback = Field(typeof(AppBindings), "m_ConfirmationDialogCallback");

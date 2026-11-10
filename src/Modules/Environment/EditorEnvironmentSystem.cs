@@ -14,8 +14,10 @@ namespace MW.EditorTools.Modules.EditorEnvironment
         private MW.EditorTools.Settings.EnvironmentSettings options;
         internal void Initialize(MW.EditorTools.Settings.EnvironmentSettings value)
         {
-            if (!VerifiedGameBuild.Recovery(typeof(ClimateSystem).Module.ModuleVersionId, typeof(World).Module.ModuleVersionId))
-                throw new NotSupportedException("Unverified editor environment API build.");
+            var game = typeof(ClimateSystem).Module.ModuleVersionId;
+            var entities = typeof(World).Module.ModuleVersionId;
+            if (!VerifiedGameBuild.Environment(game, entities))
+                throw new NotSupportedException($"Unverified editor environment API build. Game MVID {game:D}, Unity.Entities MVID {entities:D}.");
             if (MW.EditorTools.Settings.EnvironmentSettings.StandaloneLoaded)
                 throw new NotSupportedException("Standalone MW Editor Environment is still loaded; integrated environment disabled.");
             options = value ?? throw new ArgumentNullException(nameof(value));

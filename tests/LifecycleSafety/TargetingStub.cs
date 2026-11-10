@@ -2,6 +2,7 @@ namespace MW.EditorTools.Modules.Targeting
 {
     public sealed class EditorTargetingTool
     {
+        internal static string CompatibilityFailure() => Probe.TargetingCompatibilityFailure;
         public void Initialize(MW.EditorTools.Services.EditorContextService context, MW.EditorTools.Modules.DeletionProtection.ListRecovery recovery, System.Func<bool> allowed)
         { if (Probe.TargetingFails) throw new System.NotSupportedException("targeting unavailable"); }
         public System.Action RestoreOutlineBeforeEdit;

@@ -38,10 +38,12 @@ namespace MW.EditorTools.Modules.Targeting
         public override PrefabBase GetPrefab() => null;
         public override bool TrySetPrefab(PrefabBase prefab) => false;
 
+        internal static string CompatibilityFailure() => TargetingCompatibility.GetFailure(
+            typeof(Game.UI.Editor.InspectorPanelSystem), typeof(ToolRaycastSystem), typeof(RaycastResult),
+            typeof(PrefabBase).Module.ModuleVersionId, typeof(World).Module.ModuleVersionId);
+
         internal void Initialize(EditorContextService value, ListRecovery history, Func<bool> canUse)
         {
-            if (!VerifiedGameBuild.Recovery(typeof(PrefabBase).Module.ModuleVersionId, typeof(World).Module.ModuleVersionId))
-                throw new NotSupportedException("Unverified targeting API build.");
             context = value; recovery = history; allowed = canUse; Enabled = false;
         }
         private bool Active => ReferenceEquals(m_ToolSystem.activeTool, this);

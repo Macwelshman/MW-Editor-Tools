@@ -139,6 +139,9 @@ class Program {
         var row=new ObjectSubAreaInfo{m_AreaPrefab=area,m_NodePositions=saved};
         var projected=ViewportGeometrySource.Area(world,cache,owner);
         Check(ViewportGeometrySource.AreaMatches(row,area,projected,cache),"Uneven-ground area/surface resolves live projected polygon");
+        row.m_ParentMeshes=Array.Empty<int>();
+        Check(ViewportGeometrySource.AreaMatches(row,area,projected,cache),"An empty parent mesh array represents an unattached surface");
+        row.m_ParentMeshes=null;
         Check(cache[0].m_Position.y==0&&row.m_NodePositions[0].y==saved[0].y,"Area projection never mutates cache/source arrays");
         Check(!ViewportGeometrySource.AreaMatches(row,other,projected,cache),"Area reference identity required");
         var reversed=(float3[])projected.Clone();Array.Reverse(reversed);

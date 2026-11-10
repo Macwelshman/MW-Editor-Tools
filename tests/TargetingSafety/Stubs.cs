@@ -155,3 +155,5 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
     }
 }
 namespace MW.EditorTools { internal static class Mod { internal static readonly TestLog Log = new TestLog(); internal sealed class TestLog { internal void Info(string message) { } } } }
+
+namespace Game.UI.Editor { internal sealed class InspectorPanelSystem { private void UpdateParent(bool refresh) {} } }
