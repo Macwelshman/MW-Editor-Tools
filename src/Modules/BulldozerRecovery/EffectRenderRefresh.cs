@@ -16,7 +16,6 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             Mod.Log.Info("Effect hover marker queued for native rebuild: target="+id+" hover="+hovered);
         }
         private static void BeforeEffectRendering(PreCullingSystem __instance) {
-            __instance.World.GetExistingSystemManaged<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>()?.BeforeNativeFoliageRendering();
             var a=active;
             if(a==null||!ReferenceEquals(__instance.World,a.world)||a.effectRenderPending==Entity.Null)return;
             Guard(a.FlushEffectRenderRefresh);

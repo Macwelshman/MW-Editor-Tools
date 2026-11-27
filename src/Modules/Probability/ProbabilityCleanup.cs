@@ -69,7 +69,7 @@ namespace MW.EditorTools.Modules.Probability
                     var changes = previous[asset];
                     Write(asset, inspector, changes, restore: true);
                     previous.Remove(asset);
-                    status = $"Restored {changes.Length} previous values.";
+                    status = $"Restored {changes.Length} previous {(changes.Length == 1 ? "value" : "values")}.";
                     return;
                 }
 

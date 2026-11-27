@@ -149,6 +149,10 @@ namespace MW.EditorTools.Modules.Targeting
         public override void InitializeRaycast()
         {
             base.InitializeRaycast();
+            if(FoliageReplacementPending){
+                m_ToolRaycastSystem.typeMask=TypeMask.None;
+                return;
+            }
             bool all = selection.Filter == "all";
             m_ToolRaycastSystem.typeMask = all ? TypeMask.StaticObjects | TypeMask.Areas | TypeMask.Net | TypeMask.Lanes :
                 selection.Filter == "surfaces" || selection.Filter == "spaces" ? TypeMask.Areas :
@@ -165,6 +169,10 @@ namespace MW.EditorTools.Modules.Targeting
         {
             if (context?.EditorAvailable != true) { Stop(); return inputDeps; }
             if (cancelAction.WasPressedThisFrame()) { Stop(); return inputDeps; }
+            if(FoliageReplacementPending){
+                selection.Clear();ClearFeedback();state.status="Waiting for foliage replacement to finish.";
+                return inputDeps;
+            }
             if (selection.SetContext(context.Asset)) { ClearFeedback(); hoverFrames = 0; }
             if (!Ready) { selection.Clear(); ClearFeedback(); state.status = "Targeting paused while editing, saving or a dialog is open."; return inputDeps; }
             try
@@ -233,6 +241,8 @@ namespace MW.EditorTools.Modules.Targeting
             }
             return inputDeps;
         }
+        private bool FoliageReplacementPending=>queueReplacement!=null&&
+            World.GetExistingSystemManaged<PropReplacerSystem>()?.FoliageReplacementPending==true;
         private void ClearFeedback()
         {
             ClearNativeHighlights();

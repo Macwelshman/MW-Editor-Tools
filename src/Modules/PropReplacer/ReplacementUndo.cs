@@ -31,7 +31,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
    Func<bool> ready=()=>{
     if(!contextValid())return ReplacementUndoBlocked("editor or owning asset context changed");
     if(context.DialogBusy)return ReplacementUndoBlocked("editor dialog open");
-    if(foliageFailed||foliageWitnesses.Length>0)return ReplacementUndoBlocked("foliage regeneration pending or failed");
+    if(FoliageFailedFor(row.Root)||FoliageReplacementPending)return ReplacementUndoBlocked("foliage regeneration pending or failed");
     if(!before.ReferencesValid||!after.ReferencesValid)return ReplacementUndoBlocked("captured prefab reference unavailable");
     if(!guards.All(g=>g.Matches()))return ReplacementUndoBlocked("owning source/component data differs from the completed replacement");
     if(!after.Matches(row.ListField.GetValue(row.Owner)))return ReplacementUndoBlocked("replacement list no longer matches the completed action");
@@ -42,15 +42,16 @@ namespace MW.EditorTools.Modules.PropReplacer {
     var restored=before.Materialize();var current=after.Materialize();
     var list=row.ListField.GetValue(row.Owner) as IList;
     var target=new Row{Root=row.Root,Ancestors=row.Ancestors,Owner=row.Owner,ListField=row.ListField,ReferenceField=row.ReferenceField,List=list,Index=indices[0],Value=list[indices[0]],Label=row.Label};
-    var plan=PlanFoliageReplacement(target,true,replacement,original,indices);bool dirty=row.Root.isDirty;
+    var plan=PlanFoliageReplacement(target,true,replacement,original,indices);
+    bool dirty=row.Root.isDirty;
     try{
-     CreateFoliageCandidates(plan);row.ListField.SetValue(row.Owner,restored);row.Root.isDirty=true;Refresh(row.Root,row.Ancestors);
+     row.ListField.SetValue(row.Owner,restored);row.Root.isDirty=true;Refresh(row.Root,row.Ancestors);
      if(!before.Matches(row.ListField.GetValue(row.Owner)))throw new InvalidOperationException("Restored replacement source did not verify.");
-     WatchFoliageCandidates(plan,target,after);
+     WatchNativeFoliage(plan,target,after);
      selectedValue=null;pendingViewportClipboard=null;status="Undid replacement of "+indices.Length+(indices.Length==1?" element. Original":" elements. Original")+" prefabs, placement and settings restored.";MW.EditorTools.Mod.Log.Info(status);return true;
     }catch{
-     foliageWitnesses=new FoliageWitness[0];foliagePlan=null;
-     try{RemoveFoliageCandidates(plan);row.ListField.SetValue(row.Owner,current);row.Root.isDirty=dirty;Refresh(row.Root,row.Ancestors);}catch(Exception rollback){foliageFailed=true;MW.EditorTools.Mod.Log.Error(rollback,"Replacement Undo rollback failed; reload without saving.");}
+     foliagePlan=null;
+     try{row.ListField.SetValue(row.Owner,current);row.Root.isDirty=dirty;Refresh(row.Root,row.Ancestors);}catch(Exception rollback){unverifiedFoliageAssets.Add(row.Root);MW.EditorTools.Mod.Log.Error(rollback,"Replacement Undo rollback failed; reload without saving.");}
      throw;
     }
    },contextValid);

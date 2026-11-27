@@ -20,12 +20,18 @@ namespace MW.EditorTools.Modules.PropReplacer {
             if(rows!=null&&groundSources!=null&&groundSources.Length==rows.Length&&cache.m_PrefabSubIndex>=0&&cache.m_PrefabSubIndex<rows.Length&&groundSources[cache.m_PrefabSubIndex]&&
                 cache.m_ParentMesh==-1&&cache.m_Position.y==0&&math.lengthsq(math.mul(owner.m_Rotation,new float3(0,1,0))-new float3(0,1,0))<1e-8f&&
                 math.lengthsq(cache.m_Position.xz-position.xz)<1e-8f) {
+                var indexed=rows[cache.m_PrefabSubIndex];
+                // Native terrain alignment changes pitch and roll while retaining
+                // the authored horizontal forward heading, even on a slope.
+                bool groundAligned=indexed!=null&&SameRotation(indexed.m_Rotation,cache.m_Rotation)&&
+                    FoliageRebuildPolicy.SameGroundHeading(cache.m_Rotation,rotation);
                 int grounded=-1;
                 for(int i=0;i<rows.Length;i++) {
                     var row=rows[i];
                     if(row==null||!ReferenceEquals(row.m_Object,prefab)||row.m_ParentMesh!=cache.m_ParentMesh||row.m_Probability!=cache.m_Probability||row.m_GroupIndex!=cache.m_GroupIndex||
                         !math.all(math.isfinite(row.m_Position))||!math.all(math.isfinite(row.m_Rotation.value))||
-                        !(math.lengthsq(row.m_Position.xz-position.xz)<1e-8f)||!(math.lengthsq(row.m_Rotation.value-rotation.value)<1e-8f))continue;
+                        !(math.lengthsq(row.m_Position.xz-position.xz)<1e-8f)||
+                        !(SameRotation(row.m_Rotation,rotation)||groundAligned&&FoliageRebuildPolicy.SameGroundHeading(row.m_Rotation,rotation)))continue;
                     if(grounded!=-1)throw new InvalidOperationException("Ground-aligned placement matches multiple source rows; replacement refused.");
                     grounded=i;
                 }
@@ -45,6 +51,8 @@ namespace MW.EditorTools.Modules.PropReplacer {
             if (found<0) throw new InvalidOperationException("The highlighted placement does not match its source row. Diagnostic details were saved to the mod log.");
             return found;
         }
+        private static bool SameRotation(quaternion a,quaternion b)=>
+            math.min(math.lengthsq(a.value-b.value),math.lengthsq(a.value+b.value))<1e-8f;
         private static Game.Objects.Transform Project(LocalTransformCache cache,Game.Objects.Transform pose,Game.Objects.Transform owner) {
             if (!Finite(pose) || !Finite(owner) || !math.all(math.isfinite(cache.m_Position)) ||
                 !math.all(math.isfinite(cache.m_Rotation.value)) || math.lengthsq(cache.m_Rotation.value)==0)

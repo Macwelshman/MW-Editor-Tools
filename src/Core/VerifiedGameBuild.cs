@@ -26,29 +26,36 @@ namespace MW.EditorTools
         private static readonly Guid CurrentUnityCollections = new Guid("4951ab81-44ac-480a-9dbc-bef7fda2a8c4");
 
         // Cities: Skylines II 1.6.5f1. See docs/evidence/compatibility-20261120.md.
-        private static readonly Guid Beta165Game = new Guid("ecf87db7-8e0a-4360-885b-e78dd9a1e871");
+        internal static readonly Guid Beta165Game = new Guid("ecf87db7-8e0a-4360-885b-e78dd9a1e871");
         private static readonly Guid Beta165Entities = new Guid("448ca7c5-2c89-4230-9733-5ec411e01f75");
         private static readonly Guid Beta165Core = new Guid("1219256e-74b8-46e2-a180-57dfc62132b3");
         private static readonly Guid Beta165Collections = new Guid("12137c26-81c5-46c7-b64b-ba0413e55577");
         private static readonly Guid Beta165UnityCollections = new Guid("3d53097a-6322-4d8f-acf3-df3270f29e6e");
 
+        // Cities: Skylines II 1.7.0f1 uses the same audited dependency assemblies as 1.6.5f1.
+        internal static readonly Guid Beta170Game = new Guid("a60b6406-9c42-47a2-b6fe-fc4cb2d36e3d");
+
+        private static bool NovemberBeta(Guid game) => game == Beta165Game || game == Beta170Game;
+
+        internal static bool NativeSurfaceBatch(Guid game) => NovemberBeta(game);
+
         internal static bool Environment(Guid game, Guid entities) => Recovery(game, entities);
 
-        internal static bool Game(Guid game) => game == StableGame || game == PerformanceGame || game == CurrentGame || game == Beta165Game;
+        internal static bool Game(Guid game) => game == StableGame || game == PerformanceGame || game == CurrentGame || NovemberBeta(game);
         internal static bool Recovery(Guid game, Guid entities) =>
             game == StableGame && entities == StableEntities ||
             game == PerformanceGame && entities == PerformanceEntities ||
             game == CurrentGame && entities == CurrentEntities ||
-            game == Beta165Game && entities == Beta165Entities;
+            NovemberBeta(game) && entities == Beta165Entities;
         internal static bool Outlines(Guid game, Guid core) =>
             game == StableGame && core == StableCore ||
             game == PerformanceGame && core == PerformanceCore ||
             game == CurrentGame && core == CurrentCore ||
-            game == Beta165Game && core == Beta165Core;
+            NovemberBeta(game) && core == Beta165Core;
         internal static bool AreaCollections(Guid game, Guid collections, Guid unityCollections) =>
             game == StableGame && collections == StableCollections && unityCollections == StableUnityCollections ||
             game == PerformanceGame && collections == PerformanceCollections && unityCollections == PerformanceUnityCollections ||
             game == CurrentGame && collections == CurrentCollections && unityCollections == CurrentUnityCollections ||
-            game == Beta165Game && collections == Beta165Collections && unityCollections == Beta165UnityCollections;
+            NovemberBeta(game) && collections == Beta165Collections && unityCollections == Beta165UnityCollections;
     }
 }

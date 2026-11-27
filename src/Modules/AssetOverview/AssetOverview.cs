@@ -20,12 +20,21 @@ namespace MW.EditorTools.Modules.AssetOverview
         internal sealed class State
         {
             public string name, type, thumbnail, locale;
+            public string zoneType, group, service, leisureType;
+            public int? level, xpReward;
+            public uint? constructionCost;
+            public Pack[] packs = Array.Empty<Pack>();
             public int plotWidth, plotDepth, variationGroups, variations;
             public bool readOnly, localizationAvailable, placed, roadConnected, requiresNetwork;
             public Dictionary<string, int> elements = new Dictionary<string, int>();
             public Translation[] translations = Array.Empty<Translation>();
             public string[] swatches = Array.Empty<string>();
             public Issue[] issues = Array.Empty<Issue>();
+        }
+
+        internal sealed class Pack
+        {
+            public string name, icon;
         }
 
         internal sealed class Translation
@@ -69,6 +78,8 @@ namespace MW.EditorTools.Modules.AssetOverview
                 state.plotWidth = building.m_LotWidth;
                 state.plotDepth = building.m_LotDepth;
             }
+            ReadSection(() => ReadClassification(asset, state), "classification");
+            ReadSection(() => ReadPacks(asset, state), "asset packs");
             ReadSection(() => state.thumbnail = ImageSystem.GetThumbnail(asset), "thumbnail");
             ReadSection(() => ReadLocalization(asset, inspector, state), "localization");
             ReadSection(() => ReadElements(asset, state), "bound elements");
@@ -76,6 +87,42 @@ namespace MW.EditorTools.Modules.AssetOverview
             ReadSection(() => ReadNetworkRequirement(asset, state), "network requirement");
             ReadSection(() => ReadIssues(asset, selected, state), "issues");
             return cached = state;
+        }
+
+        private static void ReadClassification(PrefabBase asset, State state)
+        {
+            if (asset is BuildingPrefab && asset.TryGet<SpawnableBuilding>(out var spawnable))
+            {
+                state.zoneType = DisplayName(spawnable.m_ZoneType, "Assets");
+                state.level = spawnable.m_Level;
+            }
+            if (asset.TryGet<PlaceableObject>(out var placeable))
+            {
+                state.constructionCost = placeable.m_ConstructionCost;
+                state.xpReward = placeable.m_XPReward;
+            }
+            if (asset.TryGet<UIObject>(out var ui))
+                state.group = ui.m_Group?.name;
+            if (asset.TryGet<ServiceObject>(out var service))
+                state.service = DisplayName(service.m_Service, "Services");
+            if (asset.TryGet<LeisureProvider>(out var leisure))
+                state.leisureType = leisure.m_LeisureType.ToString();
+        }
+
+        private static void ReadPacks(PrefabBase asset, State state)
+        {
+            if (!asset.TryGet<AssetPackItem>(out var membership) || membership.m_Packs == null) return;
+            state.packs = membership.m_Packs.Where(pack => pack != null).Distinct()
+                .Select(pack => new Pack { name = DisplayName(pack, "Assets"), icon = ImageSystem.GetIcon(pack) })
+                .ToArray();
+        }
+
+        private static string DisplayName(PrefabBase prefab, string catalog)
+        {
+            if (prefab == null) return null;
+            var dictionary = GameManager.instance?.localizationManager?.activeDictionary;
+            return dictionary != null && dictionary.TryGetValue($"{catalog}.NAME[{prefab.name}]", out var value) &&
+                !string.IsNullOrWhiteSpace(value) ? value : prefab.name;
         }
 
         private readonly HashSet<string> failed = new HashSet<string>();

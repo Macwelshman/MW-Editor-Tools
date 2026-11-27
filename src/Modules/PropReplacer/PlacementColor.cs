@@ -40,7 +40,7 @@ namespace MW.EditorTools.Modules.PropReplacer
                 placementColorStatus="";
             }
             bool compatible=ReferenceEquals(placement.m_Object,placementColorSource)&&PasteBlockReason.Length==0&&
-                !foliageFailed&&foliageWitnesses.Length==0&&CanRecordUndo?.Invoke()==true;
+                !FoliageFailedFor(nativeRow.Root)&&!FoliageReplacementPending&&CanRecordUndo?.Invoke()==true;
             state.placementColor=true;
             state.placementColorNumber=placement.m_ColorVariation;
             state.placementColorRevision=placementColorRevision;
@@ -81,7 +81,7 @@ namespace MW.EditorTools.Modules.PropReplacer
 
         private void ApplyPlacementColor(Row row,bool batch)
         {
-            if(PasteBlockReason.Length>0||foliageFailed||foliageWitnesses.Length!=0||CanRecordUndo?.Invoke()!=true||RecordUndo==null)
+            if(PasteBlockReason.Length>0||FoliageFailedFor(row.Root)||FoliageReplacementPending||CanRecordUndo?.Invoke()!=true||RecordUndo==null)
                 throw new InvalidOperationException("Finish the current edit and enable Undo before changing the variation.");
             var before=PrefabSnapshot.Take(row.ListField.GetValue(row.Owner));
             var rows=(ObjectSubObjectInfo[])before.Materialize();

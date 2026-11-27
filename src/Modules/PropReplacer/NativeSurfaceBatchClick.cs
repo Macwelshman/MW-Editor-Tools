@@ -23,7 +23,7 @@ namespace MW.EditorTools.Modules.PropReplacer
         internal NativeSurfaceBatchClick(PropReplacerSystem replacer)
         {
             this.replacer=replacer;
-            if(typeof(AreaToolSystem).Module.ModuleVersionId!=new Guid("ecf87db7-8e0a-4360-885b-e78dd9a1e871"))
+            if(!VerifiedGameBuild.NativeSurfaceBatch(typeof(AreaToolSystem).Module.ModuleVersionId))
                 throw new NotSupportedException("Native surface Shift+click is unavailable on this game build.");
             const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
             var tool=typeof(AreaToolSystem);

@@ -148,7 +148,8 @@ namespace MW.EditorTools.Modules.PropReplacer
         {
             if(surfaceRenderPending!=null)throw new InvalidOperationException("Wait for the surface material refresh to finish before replacing again.");
             if(surfaceFailed)throw new InvalidOperationException("Surface replacement did not complete. Reload without saving before further replacements.");
-            if(foliageFailed||foliageWitnesses.Length>0)throw new InvalidOperationException(foliageFailed?"Reload the disposable session before further replacements.":"Wait for foliage regeneration to finish before replacing again.");
+            if(FoliageReplacementPending)throw new InvalidOperationException("Wait for foliage regeneration to finish before replacing again.");
+            if(FoliageFailedFor(row?.Root))throw new InvalidOperationException("Reload this asset before replacing more elements on it.");
             if(clipboard==null||clipboard.Replacement==null)throw new InvalidOperationException("Copy an element row first.");
             if(row==null)throw new InvalidOperationException("Select the destination element row first.");
             if(row.Value.GetType()!=clipboard.RowType)throw new InvalidOperationException("Source and destination element types differ.");
@@ -175,17 +176,15 @@ namespace MW.EditorTools.Modules.PropReplacer
                     row.ReferenceField.SetValue(value,clipboard.Replacement);changed++;
                 }
                 if(changed==0)throw new InvalidOperationException("No matching elements were found.");
-                CreateFoliageCandidates(foliage);
                 row.Root.isDirty=true;Refresh(row.Root,row.Ancestors);
-                WatchFoliageCandidates(foliage,row,before);
+                WatchNativeFoliage(foliage,row,before);
                 var after=PrefabSnapshot.Take(row.ListField.GetValue(row.Owner));
                 RecordUndo(MakeReplacementUndo(row,before,after,oldReference,replacement,indices,selectedAsset,ReplacementGuards(row)));
                 status=(batch?"Replaced "+changed+" matching "+row.Label.ToLowerInvariant()+(changed==1?" element":" elements"):"Replaced selected "+row.Label.ToLowerInvariant())+" with "+clipboard.Replacement.name+". Destination placement and row settings were preserved.";
             }
             catch(Exception error)
             {
-                foliageWitnesses=new FoliageWitness[0];foliagePlan=null;
-                try{RemoveFoliageCandidates(foliage);}catch(Exception cleanup){MW.EditorTools.Mod.Log.Error(cleanup,"Foliage candidate cleanup failed; reload without saving.");}
+                foliagePlan=null;
                 try{row.ListField.SetValue(row.Owner,before.Materialize());row.Root.isDirty=dirty;Refresh(row.Root,row.Ancestors);}catch(Exception rollback){MW.EditorTools.Mod.Log.Error(rollback,"Prop Replacer rollback failed.");}
                 throw new InvalidOperationException("Replacement failed; the previous list was restored. "+error.Message,error);
             }

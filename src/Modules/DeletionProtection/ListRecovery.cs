@@ -295,7 +295,7 @@ namespace MW.EditorTools.Modules.DeletionProtection
             {
                 Inspector = inspector, Adapter = adapter, Owner = owner, Field = field, Expected = expected, Frame = Time.frameCount,
                 Entry = new Entry { Asset = root, Components = root.components.ToArray(), Before = Capture(root),
-                    Label = RecoveryListSchema.Labels[Array.IndexOf(Supported, owner.GetType())] + (clear ? " Clear (" + list.Count + " entries)" : " row " + (index + 1)) }
+                    Label = RecoveryListSchema.Labels[Array.IndexOf(Supported, owner.GetType())] + (clear ? " Clear (" + list.Count + (list.Count==1?" entry)":" entries)") : " row " + (index + 1)) }
             };
             return true; // Original array/list mutation and native UI change event proceed unchanged.
         }

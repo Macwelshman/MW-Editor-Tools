@@ -27,6 +27,8 @@ type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:nu
 type ToolSection = "probability"|"overview";
 type OverviewState = {
     name:string; type:string; thumbnail?:string; locale?:string; readOnly:boolean; plotWidth:number; plotDepth:number;
+    zoneType?:string; level?:number; constructionCost?:number; xpReward?:number; group?:string; service?:string; leisureType?:string;
+    packs?:{name:string;icon?:string}[];
     localizationAvailable:boolean; translations:{locale:string;name?:string;description?:string}[];
     elements:Record<string,number>; variationGroups:number; variations:number; swatches:string[];
     placed:boolean; roadConnected?:boolean; requiresNetwork?:boolean; issues:{code:string;severity:string;element?:string}[];
@@ -39,6 +41,10 @@ const issueLabels: Record<string,string> = {
     BlocksConnection:"Blocks a connection", NotAllowedOnNet:"Placement disallowed on this network"
 };
 const readableName = (name:string) => name.replace(/Prefab$/,"").replace(/([a-z0-9])([A-Z])/g,"$1 $2");
+const singularElement:Record<string,string> = {
+    Props:"Prop", "Other objects":"Other object", Markers:"Marker", Effects:"Effect",
+    Surfaces:"Surface", Areas:"Area", Networks:"Network", Lanes:"Lane"
+};
 
 function OverviewThumbnail({src}: {src?:string}) {
     const [failed,setFailed]=useState(false);
@@ -66,17 +72,23 @@ function OverviewContent({state,onColours}: {state?:OverviewState;onColours:()=>
             <div className="mw-overview-properties">
                 <div className="mw-overview-property"><strong>Asset type:</strong><span>{readableName(state.type)}</span></div>
                 <div className="mw-overview-property"><strong>Plot size:</strong><span>{state.plotWidth>0 && state.plotDepth>0
-                    ? `${state.plotWidth}x${state.plotDepth} cells` : "—"}</span></div>
+                    ? `${state.plotWidth}x${state.plotDepth} ${state.plotWidth===1&&state.plotDepth===1?"cell":"cells"}` : "—"}</span></div>
+                {state.level!=null&&<div className="mw-overview-property"><strong>Spawnable:</strong><span>{state.zoneType&&state.zoneType+" · "}Level {state.level}</span></div>}
+                {state.constructionCost!=null&&<div className="mw-overview-property"><strong>Placeable:</strong><span>{`₡${state.constructionCost.toLocaleString(state.locale)}, ${(state.xpReward??0).toLocaleString(state.locale)} XP`}</span></div>}
+                {state.packs?.map((pack,index)=><div key={index} className="mw-overview-property mw-overview-pack"><strong>Asset pack:</strong><span>{pack.icon&&<img src={pack.icon} alt=""/>}{pack.name}</span></div>)}
+                {state.group&&<div className="mw-overview-property"><strong>Group:</strong><span>{state.group}</span></div>}
+                {state.service&&<div className="mw-overview-property"><strong>Service:</strong><span>{state.service}</span></div>}
+                {state.leisureType&&<div className="mw-overview-property"><strong>Leisure type:</strong><span>{state.leisureType}</span></div>}
                 {state.readOnly && <div className="mw-task-caption">Read-only</div>}
             </div>
         </section>
-        <section className="mw-task-card">
+        <section className="mw-task-card mw-overview-localization">
             <h3>Localization</h3>
             {state.localizationAvailable ? <>
-                <div className="mw-overview-value">{translation?.name || "Not localized"}</div>
-                <p>{translation?.description ? (translation.description.length>140 ? translation.description.slice(0,140)+"…" : translation.description) : "Not localized"}</p>
-                {(translations.length>1 || !translation && translations.length>0 || (translation?.description?.length??0)>140) &&
-                    <Button className={`${classes.button} mw-editor-secondary`} theme={theme} aria-expanded={details}
+                <div className="mw-overview-property"><strong>Name:</strong><span>{translation?.name || "Not localized"}</span></div>
+                <div className="mw-overview-property"><strong>Description:</strong><span className="mw-overview-description">{translation?.description || "Not localized"}</span></div>
+                {(translations.length>1 || !translation && translations.length>0) &&
+                    <Button className={`${classes.button} mw-editor-secondary mw-overview-translations-toggle`} theme={theme} aria-expanded={details}
                         onSelect={()=>setDetails(!details)}>{details?"Hide translations":"View translations"}</Button>}
                 {details && translations.map(entry=><div className="mw-overview-translation" key={entry.locale}>
                     <div className="mw-overview-value">{entry.locale}{entry.name?" · "+entry.name:""}</div>
@@ -86,13 +98,13 @@ function OverviewContent({state,onColours}: {state?:OverviewState;onColours:()=>
         </section>
         <section className="mw-task-card">
             <h3>Bound elements</h3>
-            {counts.length ? <dl className="mw-overview-counts">{counts.map(([label,count])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
+            {counts.length ? <dl className="mw-overview-counts">{counts.map(([label,count])=><div key={label}><dt>{count===1?(singularElement[label]??label):label}</dt><dd>{count}</dd></div>)}</dl>
                 : <div className="mw-task-caption">No directly bound elements</div>}
         </section>
         <section className="mw-task-card">
             <h3>Color variations</h3>
             <div className="mw-component-transfer-row mw-overview-colours-row">
-                <span className="mw-task-caption">{state.variations>0 ? `${state.variations} variations · ${state.variationGroups} groups` : "No variations"}</span>
+                <span className="mw-task-caption">{state.variations>0 ? `${state.variations} ${state.variations===1?"variation":"variations"} · ${state.variationGroups} ${state.variationGroups===1?"group":"groups"}` : "No variations"}</span>
                 {state.swatches.map(colour=><span key={colour} className="mw-overview-swatch" style={{backgroundColor:colour}} title={colour}/>)}
                 {state.variations>0 && <Button className={`${classes.button} mw-editor-secondary`} theme={theme} onSelect={onColours}>View colors</Button>}
             </div>
@@ -132,7 +144,7 @@ function ProbabilityContent({state}: {state?:ProbabilityState}) {
                 <Button className={classes.button} theme={theme} disabled={!state?.canRestore}
                     onSelect={()=>command(`probabilityRestore|${state!.revision}`)}>Restore previous values</Button>
             </div>
-            {state?.writable && <div className="mw-task-caption mw-probability-count">{`${count} bound placements will change`}</div>}
+            {state?.writable && <div className="mw-task-caption mw-probability-count">{`${count} bound ${count===1?"placement":"placements"} will change`}</div>}
             {(state?.status || (state?.asset && !state.writable)) && <div className="mw-task-caption" role="status">
                 {state.status || "No editable bound placements or editor is busy."}
             </div>}

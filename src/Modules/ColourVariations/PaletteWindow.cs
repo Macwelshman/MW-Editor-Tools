@@ -327,7 +327,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             try { Refresh(target); }
             catch { target.Colors.m_ColorVariations = previous; Refresh(target); throw; }
             undo = previous; undoPaste = false; undoTarget = target; undoWorld = CurrentWorld; undoState = State(target); staged = null;
-            status = "Applied " + generated + " combinations. Reselect the mesh if the inspector list is stale. MW Undo is available.";
+            status = $"Applied {generated} {(generated == 1 ? "combination" : "combinations")}. Reselect the mesh if the inspector list is stale. MW Undo is available.";
         }
         void Undo()
         {

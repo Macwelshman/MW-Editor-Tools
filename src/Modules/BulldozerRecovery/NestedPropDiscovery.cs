@@ -60,7 +60,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                     if(!system.TryGetPrefab<ObjectPrefab>(entity,out var prefab)||prefab==null||prefab.name.StartsWith("MW Nested ",StringComparison.Ordinal))continue;
                     scanned++;
                     var moveCompanions=MoveCompanionDefinition(prefab);if(moveCompanions!=null)companionMoves.Add(moveCompanions);
-                    if(DiscoverableNestedDefinition(prefab,out int count))names.Add(prefab.name+" ("+count+" props)");
+                    if(DiscoverableNestedDefinition(prefab,out int count))names.Add(prefab.name+" ("+count+(count==1?" prop)":" props)"));
                 }
             }
             names.Sort(StringComparer.Ordinal);

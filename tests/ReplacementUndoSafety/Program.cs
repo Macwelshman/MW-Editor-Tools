@@ -16,11 +16,12 @@ namespace MW.EditorTools.Modules.PropReplacer {
   private sealed class Row {internal PrefabBase Root;internal PrefabBase[] Ancestors;internal ComponentBase Owner;internal FieldInfo ListField,ReferenceField;internal IList List;internal object Value;internal int Index;internal string Label;}
   private sealed class Context{internal bool EditorAvailable=true,DialogBusy;internal PrefabBase Asset;}
   private sealed class FoliageWitness{}private sealed class FoliageCandidate{}
-  private Context context=new();private bool foliageFailed;private FoliageWitness[] foliageWitnesses=Array.Empty<FoliageWitness>();private List<FoliageCandidate> foliagePlan;private object selectedValue,pendingViewportClipboard;private string status;
+  private Context context=new();private readonly HashSet<PrefabBase> unverifiedFoliageAssets=new();private bool FoliageFailedFor(PrefabBase asset)=>unverifiedFoliageAssets.Contains(asset);private FoliageWitness[] foliageWitnesses=Array.Empty<FoliageWitness>();private List<FoliageCandidate> foliagePlan;private bool FoliageReplacementPending=>foliageWitnesses.Length!=0;private object selectedValue,pendingViewportClipboard;private string status;
   private int refreshes,failRefresh;private int[] planned;private PrefabBase plannedDestination;
   private List<FoliageCandidate> PlanFoliageReplacement(Row r,bool batch,PrefabBase old,PrefabBase destination,int[] indices){planned=indices.ToArray();plannedDestination=destination;return new();}
+  private static void RequireNoFoliageCandidates(List<FoliageCandidate> plan){if(plan.Count!=0)throw new NotSupportedException();}
   private void CreateFoliageCandidates(List<FoliageCandidate> p){}private void RemoveFoliageCandidates(List<FoliageCandidate> p){}
-  private void WatchFoliageCandidates(List<FoliageCandidate> p,Row r,PrefabSnapshot s){}
+  private void WatchNativeFoliage(List<FoliageCandidate> p,Row r,PrefabSnapshot s){}
   private void Refresh(PrefabBase r,PrefabBase[] a){refreshes++;if(failRefresh>0){failRefresh--;throw new Exception("refresh fault");}}
   private static int checks;private static void Check(bool ok,string s){if(!ok)throw new Exception(s);checks++;}
   private static (PropReplacerSystem,ObjectSubObjects,ReplacementUndoAction,PrefabBase,PrefabBase) Setup(bool batch){
@@ -43,9 +44,9 @@ namespace MW.EditorTools.Modules.PropReplacer {
    x=Setup(false);x.Item2.prefab=new();Check(!x.Item3.CanUndo,"Component owner change refuses");
    x=Setup(false);x.Item1.context.Asset.components.Add(new ComponentBase());Check(!x.Item3.CanUndo,"Component topology change refuses");
    x=Setup(false);x.Item1.context.Asset.isReadOnly=true;Check(!x.Item3.CanUndo,"Read-only refuses");
-   x=Setup(false);x.Item1.foliageWitnesses=new[]{new FoliageWitness()};Check(!x.Item3.CanUndo,"Native foliage settling blocks Undo");x.Item1.foliageWitnesses=Array.Empty<FoliageWitness>();Check(x.Item3.CanUndo,"Settled foliage permits Undo");x.Item1.foliageFailed=true;Check(!x.Item3.CanUndo,"Failed native regeneration blocks writes");
+   x=Setup(false);x.Item1.foliageWitnesses=new[]{new FoliageWitness()};Check(!x.Item3.CanUndo,"Native foliage settling blocks Undo");x.Item1.foliageWitnesses=Array.Empty<FoliageWitness>();Check(x.Item3.CanUndo,"Settled foliage permits Undo");x.Item1.unverifiedFoliageAssets.Add(new PrefabBase());Check(x.Item3.CanUndo,"Unrelated foliage failure does not block Undo");x.Item1.unverifiedFoliageAssets.Add(x.Item1.context.Asset);Check(!x.Item3.CanUndo,"Failed native regeneration blocks writes");
    x=Setup(true);x.Item1.failRefresh=1;try{x.Item3.Undo();throw new Exception("Expected refresh fault");}catch(Exception e)when(e.Message=="refresh fault"){}Check(ReferenceEquals(x.Item2.m_SubObjects[0].m_Object,x.Item5)&&ReferenceEquals(x.Item2.m_SubObjects[2].m_Object,x.Item5),"Refresh failure restores complete post-paste source");Check(x.Item3.CanUndo,"Rolled-back action not consumed");
-   x=Setup(false);x.Item1.failRefresh=2;try{x.Item3.Undo();}catch{}Check(x.Item1.foliageFailed&&!x.Item3.CanUndo,"Rollback failure disables further writes");
+   x=Setup(false);x.Item1.failRefresh=2;try{x.Item3.Undo();}catch{}Check(x.Item1.FoliageFailedFor(x.Item1.context.Asset)&&!x.Item3.CanUndo,"Rollback failure disables further writes");
    var ready=false;var calls=0;var action=new ReplacementUndoAction("test",()=>ready,()=>{calls++;return false;});Check(!action.Undo()&&calls==0,"Unavailable action cannot execute");ready=true;Check(!action.Undo()&&action.CanUndo,"False completion keeps action");
    return checks;
   }

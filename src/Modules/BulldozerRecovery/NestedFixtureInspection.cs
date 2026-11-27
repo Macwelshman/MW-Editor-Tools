@@ -34,7 +34,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 }
                 var tool=world.GetExistingSystemManaged<ToolSystem>()?.activeTool as BulldozeToolSystem;
                 Mod.Log.Info("Nested inspection bulldozerMode="+(tool==null?"inactive":tool.actualMode.ToString()));
-                Status="Nested fixture inspected; "+seen.Count+" entities logged. Nothing deleted; use the separate arm button for the temporary group test.";Mod.Log.Info(Status);
+                Status="Nested fixture inspected. "+seen.Count+(seen.Count==1?" entity":" entities")+" logged. Nothing deleted. Use the separate arm button for the temporary group test.";Mod.Log.Info(Status);
             });
         }
         private bool UseSavedNestedFixture(){

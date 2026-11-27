@@ -1,1 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><NoWarn>0649</NoWarn></PropertyGroup><ItemGroup><Compile Include="../../src/Modules/PropReplacer/ReplacementFoliageCreate.cs" Link="ReplacementFoliageCreate.cs" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <GamePath Condition="'$(GamePath)' == ''">C:/Program Files (x86)/Steam/steamapps/common/Cities Skylines II</GamePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Modules/PropReplacer/FoliageRebuildPolicy.cs" Link="FoliageRebuildPolicy.cs" />
+    <Reference Include="Unity.Mathematics"><HintPath>$(GamePath)/Cities2_Data/Managed/Unity.Mathematics.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>

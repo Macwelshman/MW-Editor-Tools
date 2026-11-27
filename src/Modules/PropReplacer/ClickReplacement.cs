@@ -121,9 +121,10 @@ namespace MW.EditorTools.Modules.PropReplacer
         {
             nativeSurfaceHoverFrame=UnityEngine.Time.frameCount;
             var request=NativeSurfaceRequest(tool,hit,prefab);
-            nativeSurfaceHint=TryReadClickRow(request,hit,out var row)
-                ? $"Shift+click replaces {MatchingReplacementCount(row)} matching surfaces on {row.Root.name}."
-                : "Hover a surface bound to the inspected asset to replace all.";
+            if(TryReadClickRow(request,hit,out var row)){
+                int count=MatchingReplacementCount(row);
+                nativeSurfaceHint=$"Shift+click replaces {count} matching {(count==1?"surface":"surfaces")} on {row.Root.name}.";
+            }else nativeSurfaceHint="Hover a surface bound to the inspected asset to replace all.";
         }
 
         private ClickRequest NativeSurfaceRequest(AreaToolSystem tool,Entity hit,SurfacePrefab prefab)=>
