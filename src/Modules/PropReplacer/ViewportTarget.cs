@@ -16,6 +16,23 @@ namespace MW.EditorTools.Modules.PropReplacer
             internal ViewportHitNotReady(Entity expected,DefaultToolSystem tool):base("Waiting for the native viewport highlight to agree with the cursor."){Expected=expected;Tool=tool;}
         }
         private Entity? requiredViewportHit;
+        private Entity NativeElementEntity()
+        {
+            var tools=World.GetExistingSystemManaged<ToolSystem>();
+            if(tools?.activeTool is DefaultToolSystem)return tools.selected;
+            if(tools?.activeTool is AreaToolSystem && World.EntityManager.Exists(tools.selected) &&
+                World.EntityManager.HasComponent<Game.Areas.Surface>(tools.selected))return tools.selected;
+            return Entity.Null;
+        }
+        private Row ReadNativeElement(Entity id)
+        {
+            if(id==Entity.Null||id==browserOverride||context?.Available!=true||context.Asset==null||context.DialogBusy)return null;
+            var em=World.EntityManager;
+            if(!em.Exists(id)||!em.HasComponent<Game.Common.Owner>(id))return null;
+            try{return ResolveViewportRow(id,ReadViewportRowType(id),true);}
+            catch(InvalidOperationException){return null;}
+            catch(NotSupportedException){return null;}
+        }
         private Entity ViewportHit()
         {
             var activeTool=World.GetExistingSystemManaged<ToolSystem>()?.activeTool;

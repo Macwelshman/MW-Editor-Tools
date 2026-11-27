@@ -7,13 +7,31 @@ using Unity.Entities;
 namespace MW.EditorTools.Modules.BulldozerRecovery {
     internal sealed partial class BulldozerTrace {
         // PathNode stores an entity index, so resolve it only through actual
-        // SubObject membership and complete Owner chains, never an invented version.
+        // SubObject membership, complete Owner chains, or the building’s exact connected road.
         private void CaptureNetworkObjectAnchors(AreaCompanionNetwork graph) {
             var known=new HashSet<int>(graph.Items.Select(i=>i.Id.Index)){graph.Owner.Index};
             var missing=graph.Items.Where(i=>i.HasLane).SelectMany(i=>new[]{i.Lane.m_StartNode.GetOwnerIndex(),i.Lane.m_MiddleNode.GetOwnerIndex(),i.Lane.m_EndNode.GetOwnerIndex()})
                 .Where(i=>i!=0&&!known.Contains(i)).Distinct().ToArray();
             if(missing.Length==0)return;
             var em=world.EntityManager;var prefabs=world.GetExistingSystemManaged<PrefabSystem>();
+            // A road edge can be the owner of an endpoint of a generated access lane.
+            // Keep it outside the owned graph and require the same live edge on every comparison.
+            if(em.HasComponent<Game.Buildings.Building>(graph.Owner)){
+                var road=em.GetComponentData<Game.Buildings.Building>(graph.Owner).m_RoadEdge;
+                if(missing.Contains(road.Index)&&StableRoadEntity(road)&&em.HasComponent<Game.Net.Road>(road)&&
+                    em.HasComponent<Game.Net.Edge>(road)&&em.HasComponent<Game.Net.Curve>(road)&&em.HasComponent<PrefabRef>(road)){
+                    var edge=em.GetComponentData<Game.Net.Edge>(road);
+                    var prefab=em.GetComponentData<PrefabRef>(road).m_Prefab;
+                    if(prefab!=Entity.Null&&em.Exists(prefab)&&StableRoadEntity(edge.m_Start)&&StableRoadEntity(edge.m_End)){
+                        graph.ConnectedRoad=new AreaCompanionNetwork.RoadAnchor(road,prefab,edge,em.GetComponentData<Game.Net.Curve>(road));
+                        missing=missing.Where(index=>index!=road.Index).ToArray();
+                        if(missing.Length==0)return;
+                    }
+                }
+            }
+            bool StableRoadEntity(Entity id)=>id!=Entity.Null&&em.Exists(id)&&!em.HasComponent<Game.Common.Deleted>(id)&&
+                !em.HasComponent<Game.Common.Created>(id)&&!em.HasComponent<Game.Common.Updated>(id)&&!em.HasComponent<Temp>(id);
+
             var all=new Dictionary<Entity,AreaCompanionNetwork.Anchor>();var pending=new Queue<Tuple<Entity,int>>();pending.Enqueue(Tuple.Create(graph.Owner,0));var seen=new HashSet<Entity>{graph.Owner};
             while(pending.Count>0){var parent=pending.Dequeue();if(!em.HasBuffer<Game.Objects.SubObject>(parent.Item1))continue;
                 foreach(var child in em.GetBuffer<Game.Objects.SubObject>(parent.Item1,true)){

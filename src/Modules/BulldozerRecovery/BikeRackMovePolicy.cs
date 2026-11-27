@@ -13,7 +13,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var items=graph.Items.Select(i=>{if(selected!=null&&!selected.Contains(i.Id))return i;var copy=i.DetachedCopy();
                 if(i.HasCurve){var c=i.Curve.m_Bezier;c.a=Point(c.a);c.b=Point(c.b);c.c=Point(c.c);c.d=Point(c.d);copy.Curve.m_Bezier=c;}
                 if(i.HasNode){copy.Node.m_Position=Point(i.Node.m_Position);copy.Node.m_Rotation=math.mul(after.m_Rotation,math.mul(math.inverse(before.m_Rotation),i.Node.m_Rotation));}return copy;}).ToArray();
-            return new AreaCompanionNetwork{Owner=graph.Owner,Items=items,RootNets=graph.RootNets,RootLanes=graph.RootLanes,Anchors=graph.Anchors};
+            return new AreaCompanionNetwork{Owner=graph.Owner,Items=items,RootNets=graph.RootNets,RootLanes=graph.RootLanes,Anchors=graph.Anchors,ConnectedRoad=graph.ConnectedRoad};
         }
         private static bool Self(AreaCompanionNetwork.Item i,AreaCompanionNetwork graph,Entity target)=>i.Owner==graph.Owner&&i.HasLane&&i.HasCurve&&i.HasConnection&&i.HasSecondary&&!i.HasLocal&&!i.HasNode&&!i.HasEdge&&!i.HasContainer&&!i.HasSeed&&
             (i.Connection.m_Flags&Game.Net.ConnectionLaneFlags.Inside)!=0&&(i.Connection.m_Flags&Game.Net.ConnectionLaneFlags.Outside)==0&&

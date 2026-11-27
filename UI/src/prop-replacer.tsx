@@ -1,42 +1,84 @@
 import React from "react";
 import {bindValue,trigger,useValue} from "cs2/api";
-import {Button,Tooltip,Dropdown,DropdownToggle,DropdownItem} from "cs2/ui";
+import {Button,Dropdown,DropdownItem,DropdownToggle,Tooltip} from "cs2/ui";
 import {getModule} from "cs2/modding";
-type State={highlightStatus?:string;available:boolean;hasRow:boolean;canPaste:boolean;selected:number;rows:{index:number;type:string;value:string}[];asset:string;rowType:string;current:string;clipboard:string;pasteBlocked:string;undoStatus:string;status:string};
-const binding=bindValue<string>("mwPropReplacer","state","{}");
-const command=(v:string)=>trigger("mwPropReplacer","command",v);
+
+type State={
+ available:boolean;hasRow:boolean;canPaste:boolean;selected:number;nativeSelection:number;nativeElement:string;
+ replacement:string;matchCount:number;chooserRevision:number;chooserSurfaceCount:number;choices:string[];
+ rows:{index:number;type:string;value:string}[];asset:string;current:string;clipboard:string;pasteBlocked:string;status:string;clickHint:string;
+};
 export type Targeting={active:boolean;available:boolean;hoverIsSelected:boolean;filter:string;hover:string;selected:string;owner:string;feedback:string;status:string;outlineStatus:string};
-const targetTypes=[["all","All supported types"],["props","Props"],["foliage","Trees and plants"],["effects","Effects"],["markers","Markers"],["surfaces","Surfaces"],["spaces","Areas"],["networks","Networks"],["lanes","Lanes"]];
-const targetCommand=(v:string)=>trigger("mwEditorTools","command",v);
-export function PropReplacerContent({targeting}: {targeting?:Partial<Targeting>}){
- const raw=useValue(binding);let s:Partial<State>;try{s=JSON.parse(raw||"{}")}catch{return <p>Replacer unavailable.</p>}
- const target=targeting||{};
- const theme=getModule("game-ui/editor/themes/editor-button.module.scss","classes"),classes=getModule("game-ui/editor/widgets/button/button.module.scss","classes");
- const b=(label:string,action:string,disabled=false,tip="")=><Tooltip key={action} tooltip={tip||label}><div className="mw-tools-button-wrap"><Button className={classes.button} theme={theme} disabled={disabled} onSelect={()=>command(action)}>{label}</Button></div></Tooltip>;
- const hasTarget=!!target.selected,hasClipboard=!!s.clipboard&&!s.clipboard.startsWith("Clipboard empty");
+const binding=bindValue<string>("mwPropReplacer","state","{}");
+const command=(value:string)=>trigger("mwPropReplacer","command",value);
+
+export function ReplaceViewportHint(){
+ const raw=useValue(binding);
+ let hint:string|undefined;
+ try{hint=(JSON.parse(raw||"{}") as Partial<State>).clickHint;}catch{return null;}
+ return hint?<div className="mw-replace-viewport-hint" role="status">{hint}</div>:null;
+}
+
+export function PropReplacerContent(){
+ const raw=useValue(binding);
+ let state:Partial<State>;
+ try{state=JSON.parse(raw||"{}")}catch{return <p>Replace unavailable.</p>}
+ const theme=getModule("game-ui/editor/themes/editor-button.module.scss","classes");
+ const classes=getModule("game-ui/editor/widgets/button/button.module.scss","classes");
+ const destination=state.nativeElement||state.current;
+ const native=!!state.nativeElement;
+ const count=state.matchCount||0, hasClipboard=!!state.clipboard&&!state.clipboard.startsWith("Clipboard empty");
+ const showChooser=!!state.chooserRevision;
+ const rows=state.rows||[];
+ const canReplace=hasClipboard&&!!state.canPaste&&!state.pasteBlocked;
+ const action=(label:string,value:string,disabled=false,primary=false)=>
+  <div className="mw-tools-button-wrap"><Button className={classes.button} theme={theme} disabled={disabled} data-primary={primary} onSelect={()=>command(value)}>{label}</Button></div>;
  return <div className="mw-replacer-body">
-  <div className="mw-tools-context">{s.asset||"Select an asset in Object Info."}</div>
-  <div className="mw-targeting-controls">
-   <Tooltip tooltip={target.active?"Stop replacing and return to the native Select tool. You can also press Escape.":target.available?"Start replacing: hover and select elements in the viewport, then use Copy or Replace. Starting does not change any asset data.":target.status||"Select an editable asset first."}><div className="mw-tools-button-wrap"><Button className={classes.button} theme={theme} selected={!!target.active} disabled={!target.active&&!target.available} onSelect={()=>targetCommand("targetToggle")}>{target.active?"Stop replacing":"Start replacing"}</Button></div></Tooltip>
-   {target.active&&<div className="mw-targeting-filter"><span>Element type</span><Dropdown theme={{dropdownPopup:"mw-targeting-popup",dropdownMenu:"mw-targeting-menu",scrollable:"mw-targeting-menu-scroll",dropdownItem:"mw-targeting-item"}} content={targetTypes.map(([value,label])=><DropdownItem key={value} value={value} selected={(target.filter||"all")===value} onChange={value=>targetCommand(`targetFilter|${value}`)}>{label}</DropdownItem>)}><DropdownToggle className="mw-targeting-dropdown" aria-label="Element type">{targetTypes.find(([value])=>value===(target.filter||"all"))?.[1]||"All supported types"}</DropdownToggle></Dropdown></div>}
-   {target.active&&target.selected&&<Button className={classes.button} theme={theme} onSelect={()=>targetCommand("targetClear")}>Clear selection</Button>}
-  </div>
-  {!target.active&&<div className="mw-targeting-feedback" role="status">{target.status?.startsWith("Replacing stopped for the Object Info edit.")?target.status:target.available?"Start replacing to select elements in the viewport. Copy an element, then select another and choose Replace, or Replace all to change matching elements in the current asset.":target.status||"Replacing is unavailable in this session."}</div>}
-  {target.active&&<div className="mw-targeting-feedback mw-targeting-feedback-active" role="status">
-   <div>Replacing active. Hover for a gold outline; click to select with a cyan outline. Copy an element, then select its replacement target and choose Replace. Replace all changes matching elements in the current asset. Shortcuts use gold hover; buttons use cyan selection. Press Escape or Stop replacing to finish.</div>
-   {target.selected&&<div><strong>Selected:</strong> {target.selected}</div>}
-   {target.hover&&!target.hoverIsSelected&&<div><strong>Hover:</strong> {target.hover}</div>}
-   {s.highlightStatus&&<div>{s.highlightStatus}</div>}
-   {target.owner&&<div><strong>Asset:</strong> {target.owner}</div>}
-   {target.outlineStatus&&<div>{target.outlineStatus}</div>}
-   {s.undoStatus&&<div><strong>Replacement Undo:</strong> {s.undoStatus}</div>}
-   {target.feedback&&<div><strong>Undo:</strong> {target.feedback}</div>}
-   <div>{target.status}</div>
+  <div className="mw-tools-context">{state.asset||"Select an asset in Object Info."}</div>
+  {state.clickHint&&<div className="mw-task-caption" role="status">{state.clickHint}</div>}
+  {!state.clickHint&&(destination?<div className="mw-task-caption"><strong>Selected</strong> {destination}</div>:<div className="mw-task-caption">Select an element in the viewport or from the list.</div>)}
+  {hasClipboard&&<div className="mw-task-caption">{state.clipboard}</div>}
+  {state.pasteBlocked&&<div className="mw-tools-result" role="status">{state.pasteBlocked}</div>}
+  {!state.clickHint&&(destination||hasClipboard)&&<div className="mw-tools-actions">
+   {destination&&action("Copy",native?`copyNative|${state.nativeSelection}`:"copy")}
+   {destination&&hasClipboard&&action(`Replace with ${state.replacement}`,native?`pasteNative|${state.nativeSelection}`:"paste",!canReplace,true)}
+   {count>1&&hasClipboard&&action(`Replace all (${count})`,native?`batchNative|${state.nativeSelection}`:"batch",!canReplace)}
+   {hasClipboard&&action("Use in viewport","replaceInViewport",!!state.pasteBlocked)}
+   {destination&&!showChooser&&action("Choose replacement…","openChoices",!!state.pasteBlocked)}
   </div>}
-  {!target.active&&!!s.rows?.length&&<div className="mw-component-list">{s.rows.map(row=><Button key={row.index} className="mw-component-row" theme={theme} selected={s.selected===row.index} onSelect={()=>command(`select|${row.index}`)}><span>{row.value}</span><span>{row.type}</span></Button>)}</div>}
-  <div className="mw-tools-clipboard"><span>{s.clipboard||"Clipboard empty"}</span></div>
-  {s.pasteBlocked&&<div className="mw-tools-result" role="status">{s.pasteBlocked}</div>}
-  <div className="mw-tools-actions">{b("Copy",target.active?"copyTarget":"copy",target.active?!hasTarget:!s.hasRow,"Copy the cyan-selected element. Ctrl+C copies the gold-hovered viewport element.")}{b("Replace",target.active?"pasteTarget":"paste",!!s.pasteBlocked||(target.active?!hasTarget||!hasClipboard:!s.canPaste),"Replace the cyan-selected element. Ctrl+V replaces the gold-hovered viewport element, keeping its placement and settings. Undo or Ctrl+Z restores the last replacement.")}{b("Replace all",target.active?"batchTarget":"batch",!!s.pasteBlocked||(target.active?!hasTarget||!hasClipboard:!s.canPaste),"Replace all matching the cyan-selected element. Ctrl+Shift+V uses the gold-hovered viewport element. Destination placement and row settings are preserved. Undo or Ctrl+Z restores the batch.")}{b("Clear Clipboard","clear",!s.clipboard||s.clipboard.startsWith("Clipboard empty"),"Clear the element clipboard.")}</div>
-  {s.status&&!/^(Hover an element|Chosen |Copied |Ctrl\+C copied)/.test(s.status)&&<Tooltip tooltip={s.status}><div className="mw-tools-result" role="status">{s.status.startsWith("Replaced ")?"Replacement complete. Use Undo to restore it.":s.status}</div></Tooltip>}
+  {showChooser&&<ReplacementChoices key={state.nativeSelection+":"+state.selected} revision={state.chooserRevision!} choices={state.choices||[]} surfaceCount={state.chooserSurfaceCount||0} action={action}/>}
+  {!state.clickHint&&!native&&rows.length>0&&<div className="mw-component-list">{rows.map(row=>
+   <Button key={row.index} className="mw-component-row" theme={theme} selected={state.selected===row.index} onSelect={()=>command(`select|${row.index}`)}><span>{row.value}</span><span>{row.type}</span></Button>)}</div>}
+  {state.status&&!/^(Hover an element|Chosen |Copied |Ctrl\+C copied)/.test(state.status)&&<Tooltip tooltip={state.status}><div className="mw-tools-result" role="status">{state.status.startsWith("Replaced ")?"Replacement complete. Use Undo to restore it.":state.status}</div></Tooltip>}
+ </div>;
+}
+
+function ReplacementChoices({revision,choices,surfaceCount,action}:{revision:number;choices:string[];surfaceCount:number;action:(label:string,value:string,disabled?:boolean,primary?:boolean)=>React.ReactElement}){
+ const [query,setQuery]=React.useState("");
+ const [searched,setSearched]=React.useState(false);
+ const [picked,setPicked]=React.useState<{index:number;revision:number}|null>(null);
+ const selected=picked?.revision===revision?picked.index:-1;
+ const search=()=>{setSearched(true);setPicked(null);command(`searchChoices|${query.trim()}`);};
+ return <div className="mw-replacer-chooser">
+  <div className="mw-tools-actions">
+   <input aria-label="Prefab name" placeholder="Find a prefab" value={query} maxLength={120} onChange={event=>{setQuery(event.target.value);setPicked(null);setSearched(false);}}
+    onKeyDown={event=>{event.stopPropagation();if(event.key==="Enter"&&query.trim())search();}}/>
+   <Button disabled={!query.trim()} onSelect={search}>Search</Button>
+   {action("Cancel","closeChoices")}
+  </div>
+  {searched&&choices.length>0&&<Dropdown
+   theme={{dropdownPopup:"mw-targeting-popup",dropdownMenu:"mw-targeting-menu",scrollable:"mw-targeting-menu-scroll",dropdownItem:"mw-targeting-item"}}
+   content={choices.map((name,index)=><DropdownItem key={index} value={String(index)} selected={selected===index}
+    onChange={value=>setPicked({index:Number(value),revision})}><span className={selected===index?"mw-prefab-choice-selected":undefined}>{name}</span></DropdownItem>)}>
+   <DropdownToggle className={selected>=0?"mw-targeting-dropdown mw-prefab-choice-selected":"mw-targeting-dropdown"} aria-label="Matching prefabs">
+    {selected>=0?choices[selected]:`Choose a prefab (${choices.length})`}
+   </DropdownToggle>
+  </Dropdown>}
+  {searched&&!choices.length&&<div role="status">No matching prefabs</div>}
+  {selected>=0&&<div className="mw-tools-actions">
+   {action(`Replace with ${choices[selected]}`,`applyChoice|${revision}|${selected}`,false,true)}
+   {action("Use in viewport",`useChoiceInViewport|${revision}|${selected}`)}
+   {surfaceCount>1&&action(`Replace all (${surfaceCount})`,`applySurfaceBatch|${revision}|${selected}|${surfaceCount}`)}
+  </div>}
  </div>;
 }

@@ -392,14 +392,11 @@ namespace MW.EditorTools.Modules.DeletionProtection
                 var clear = new Button { path = "mwClear", displayName = LocalizedString.Value("Forget last action"),
                     action = ClearHistory, shouldTriggerValueChangedEvent = false };
                 section = new EditorSection { path = "mwRecovery", expanded = false,
-                    displayName = LocalizedString.Value("MW Editor Tools — Undo"),
+                    displayName = LocalizedString.Value("Undo"),
                     children = new IWidget[] { new ButtonRow { path = "mwHistoryActions", children = new[] { undo, clear } } } };
             }
             var children = (IList<IWidget>)panelChildren.GetValue(inspector);
-            if (!children.Contains(section)) panelChildren.SetValue(inspector, new[] { section }.Cast<IWidget>().Concat(children).ToList());
-            section.displayName = LocalizedString.Value("MW Undo — " + Status);
-            section.tooltip = LocalizedString.Value(Status);
-            section.SetPropertiesChanged();
+            if (!children.Contains(section)) panelChildren.SetValue(inspector, children.Concat(new IWidget[] { section }).ToList());
         }
 
         private void Update()

@@ -13,10 +13,10 @@ namespace MW.EditorTools.Modules.ComponentManager.Clipboard
         public static string Validate(ColorPropertiesSnapshot value)
         {
             if (value == null) return "Copy Color Properties first.";
-            if (value.Variations == null || value.Variations.Count == 0) return "At least one colour variation is required.";
+            if (value.Variations == null || value.Variations.Count == 0) return "At least one color variation is required.";
             if (value.Bindings == null || value.Bindings.Count != 3) return "The trial requires exactly three channel bindings.";
             if (!Range(value.VariationRanges) || !Range(value.AlphaRanges)) return "Ranges must be between 0 and 100.";
-            if (!Enum.IsDefined(typeof(Game.Rendering.ColorSourceType), value.ExternalSource)) return "Unknown external colour source.";
+            if (!Enum.IsDefined(typeof(Game.Rendering.ColorSourceType), value.ExternalSource)) return "Unknown external color source.";
             var names = new HashSet<string>(StringComparer.Ordinal);
             if (value.Groups != null) foreach (var group in value.Groups)
             {
@@ -24,16 +24,16 @@ namespace MW.EditorTools.Modules.ComponentManager.Clipboard
                 if (group.Probability < 0 || group.Probability > 100 || !Range(group.VariationRanges) || !Range(group.AlphaRanges))
                     return "Invalid group probability or ranges.";
                 // Initial trial only transfers enum values explicitly declared by the game.
-                if (!Enum.IsDefined(typeof(Game.Rendering.ColorSyncFlags), group.MeshSyncMode)) return "Unsupported colour sync flags.";
+                if (!Enum.IsDefined(typeof(Game.Rendering.ColorSyncFlags), group.MeshSyncMode)) return "Unsupported color sync flags.";
             }
             foreach (var variation in value.Variations)
             {
-                if (variation == null || variation.Colors == null || variation.Colors.Count == 0) return "Missing variation or colour array.";
+                if (variation == null || variation.Colors == null || variation.Colors.Count == 0) return "Missing variation or color array.";
                 if (!string.IsNullOrEmpty(variation.GroupName) && !names.Contains(variation.GroupName)) return "Variation references a missing group.";
                 foreach (var color in variation.Colors)
-                    if (!Finite(color.r) || !Finite(color.g) || !Finite(color.b) || !Finite(color.a)) return "Non-finite colour value.";
+                    if (!Finite(color.r) || !Finite(color.g) || !Finite(color.b) || !Finite(color.a)) return "Non-finite color value.";
                 foreach (var binding in value.Bindings)
-                    if (binding == null || binding.ChannelId < 0 || binding.ChannelId >= variation.Colors.Count) return "Channel binding is outside a colour array.";
+                    if (binding == null || binding.ChannelId < 0 || binding.ChannelId >= variation.Colors.Count) return "Channel binding is outside a color array.";
             }
             return null;
         }

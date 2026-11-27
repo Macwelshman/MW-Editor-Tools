@@ -17,6 +17,8 @@ namespace MW.EditorTools
         private MW.EditorTools.Modules.ColourVariations.PaletteWindow colourWindow;
         private MW.EditorTools.Modules.ComponentManager.Systems.ComponentToolSystem componentTool;
         private MW.EditorTools.Modules.PropReplacer.PropReplacerSystem propReplacer;
+        private MW.EditorTools.Modules.PropReplacer.NativeSurfaceBatchClick nativeSurfaceBatchClick;
+        private MW.EditorTools.Modules.PropReplacer.ReplacementToolModes replacementToolModes;
         private MW.EditorTools.Modules.PropReplacer.SurfaceRenderSystem surfaceRenderer;
         private MW.EditorTools.Modules.Targeting.EditorTargetingTool targeting;
         private MW.EditorTools.Modules.Targeting.TargetingEditGuard targetingEditGuard;
@@ -107,8 +109,8 @@ namespace MW.EditorTools
                     updateSystem.UpdateAfter<MW.EditorTools.Modules.Targeting.OutlineColourSystem,Game.Rendering.BatchDataSystem>(SystemUpdatePhase.Rendering);
                 } catch(Exception error) {
                     Cleanup(()=>outlineColours?.Release(),"partial outline renderer");outlineColours=null;
-                    targeting?.SetOutlineStatus("Custom outline colours unavailable in this game build; native highlighting remains active.");
-                    Log.Error(error,"Custom outline colours unavailable; targeting and Undo remain active.");
+                    targeting?.SetOutlineStatus("Custom outline colors unavailable in this game build; native highlighting remains active.");
+                    Log.Error(error,"Custom outline colors unavailable; targeting and Undo remain active.");
                 }
                 try {
                     propReplacer=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>();
@@ -117,9 +119,14 @@ namespace MW.EditorTools
                     propReplacer.RecordUndo=action=>recovery?.RecordReplacementUndo(action);
                     updateSystem.UpdateAt<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>(SystemUpdatePhase.UIUpdate);
                 } catch(Exception error){if(propReplacer!=null)propReplacer.Enabled=false;propReplacer=null;Log.Error(error,"Prop Replacer unavailable; other editor tools remain active.");}
+                if(propReplacer!=null)try {nativeSurfaceBatchClick=new MW.EditorTools.Modules.PropReplacer.NativeSurfaceBatchClick(propReplacer);}
+                catch(Exception error){Log.Warn(error.Message);}
+                if(propReplacer!=null&&targeting!=null)try {replacementToolModes=new MW.EditorTools.Modules.PropReplacer.ReplacementToolModes(propReplacer);}
+                catch(Exception error){Log.Warn("Replacement Tool Modes unavailable: "+error.Message);}
                 if(propReplacer!=null)try {
                     surfaceRenderer=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.PropReplacer.SurfaceRenderSystem>();
                     updateSystem.UpdateBefore<MW.EditorTools.Modules.PropReplacer.SurfaceRenderSystem,Game.Rendering.AreaBatchSystem>(SystemUpdatePhase.PreCulling);
+                    updateSystem.UpdateBefore<MW.EditorTools.Modules.PropReplacer.SurfaceRenderSystem,Game.Rendering.AreaBufferSystem>(SystemUpdatePhase.PreCulling);
                     surfaceRenderer.Initialize(propReplacer);
                 }catch(Exception error){Cleanup(()=>surfaceRenderer?.Release(),"partial surface renderer");surfaceRenderer=null;Log.Error(error,"Surface replacement renderer unavailable; other editor tools remain active.");}
                 try {
@@ -148,20 +155,20 @@ namespace MW.EditorTools
                 }
                 try {
                     colourWindow=host.AddComponent<MW.EditorTools.Modules.ColourVariations.PaletteWindow>();
-                    colourWindow.BlockReason=()=>context.DialogBusy?"Close the open dialog before editing colours.":
-                        multiSave?.IsBusy==true?"Wait for saving to finish before editing colours.":
-                        recovery?.OperationBusy==true?"Wait for recovery to finish before editing colours.":null;
+                    colourWindow.BlockReason=()=>context.DialogBusy?"Close the open dialog before editing colors.":
+                        multiSave?.IsBusy==true?"Wait for saving to finish before editing colors.":
+                        recovery?.OperationBusy==true?"Wait for recovery to finish before editing colors.":null;
                     colourWindow.BeforeWrite=()=>recovery?.ClearHistory();
                     MW.EditorTools.Modules.ColourVariations.PaletteWindow.Instance=colourWindow;
                     colours=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.ColourVariations.MWUISystem>();
                     colours.Enabled=true;
                     updateSystem.UpdateAt<MW.EditorTools.Modules.ColourVariations.MWUISystem>(SystemUpdatePhase.UIUpdate);
-                    Log.Info("MW Editor Tools: Colours engine 0.5.11 integrated in shared tab.");
+                    Log.Info("MW Editor Tools: Colors engine 0.5.11 integrated in shared tab.");
                 } catch(Exception error) {
-                    Cleanup(()=>colours?.Release(),"partial Colours");colours=null;
+                    Cleanup(()=>colours?.Release(),"partial Colors");colours=null;
                     MW.EditorTools.Modules.ColourVariations.PaletteWindow.Instance=null;
                     if(colourWindow!=null){colourWindow.enabled=false;UnityEngine.Object.Destroy(colourWindow);}colourWindow=null;
-                    Log.Error(error,"Colours unavailable; other editor tools remain active.");
+                    Log.Error(error,"Colors unavailable; other editor tools remain active.");
                 }
                 try {
                     options = new MW.EditorTools.Settings.EditorToolsOptions(this, settings, recovery, ui.ResetWindowPosition, environmentSettings);
@@ -200,13 +207,15 @@ namespace MW.EditorTools
             Cleanup(()=>oldTargeting?.Release(),"targeting");
             var oldColours=colours;colours=null;
             MW.EditorTools.Modules.ColourVariations.PaletteWindow.Instance=null;
-            Cleanup(()=>oldColours?.Release(),"Colours UI");
+            Cleanup(()=>oldColours?.Release(),"Colors UI");
             var oldColourWindow=colourWindow;colourWindow=null;
-            Cleanup(()=>{if(oldColourWindow!=null){oldColourWindow.BlockReason=null;oldColourWindow.BeforeWrite=null;oldColourWindow.enabled=false;}},"Colours controller");
+            Cleanup(()=>{if(oldColourWindow!=null){oldColourWindow.BlockReason=null;oldColourWindow.BeforeWrite=null;oldColourWindow.enabled=false;}},"Colors controller");
             var oldMultiSave = multiSave; multiSave = null;
             Cleanup(() => { if(oldMultiSave!=null){oldMultiSave.Enabled=false;oldMultiSave.BlockReason=null;oldMultiSave.Release();} }, "Multi-Save");
             var oldComponentTool=componentTool;componentTool=null;
             Cleanup(()=>{if(oldComponentTool!=null){oldComponentTool.Enabled=false;oldComponentTool.Release();}},"Component transfer");
+            Cleanup(()=>nativeSurfaceBatchClick?.Dispose(),"native surface batch click");nativeSurfaceBatchClick=null;
+            Cleanup(()=>replacementToolModes?.Dispose(),"replacement Tool Modes");replacementToolModes=null;
             var oldPropReplacer=propReplacer;propReplacer=null;
             Cleanup(()=>oldPropReplacer?.Release(),"Prop Replacer");
             var oldUi = ui; ui = null;

@@ -138,7 +138,7 @@ namespace MW.EditorTools.Modules.ColourVariations
         void InvalidatePreview()
         {
             staged = null; previewPage = 0;
-            status = "Colours changed. Generate combinations before applying.";
+            status = "Colors changed. Generate combinations before applying.";
         }
         void Capture()
         {
@@ -189,7 +189,7 @@ namespace MW.EditorTools.Modules.ColourVariations
         void Choose(Target t)
         {
             ValidateTarget(t, false); paletteRevision++; target = t; groupIndex = 0; staged = null; pendingPasteTarget = null;
-            if (t.Colors == null) { pairs = ""; channel2 = ""; status = "This mesh has no Colour Properties. Paste a copied setup to create it."; }
+            if (t.Colors == null) { pairs = ""; channel2 = ""; status = "This mesh has no Color Properties. Paste a copied setup to create it."; }
             else { try { LoadPalette(); } catch (Exception ex) { status = ex.Message; } }
         }
         string Group()
@@ -216,8 +216,8 @@ namespace MW.EditorTools.Modules.ColourVariations
         static void Validate(Target t, bool write = true, bool requireActive = true)
         {
             ValidateTarget(t, write);
-            if (t.Colors == null) throw new InvalidOperationException("This mesh has no Colour Properties yet.");
-            if (requireActive && !t.Colors.active) throw new InvalidOperationException("Enable this mesh's Colour Properties component first.");
+            if (t.Colors == null) throw new InvalidOperationException("This mesh has no Color Properties yet.");
+            if (requireActive && !t.Colors.active) throw new InvalidOperationException("Enable this mesh's Color Properties component first.");
             Bindings(t.Colors);
             var names = new HashSet<string>(StringComparer.Ordinal);
             if (t.Colors.m_VariationGroups != null)
@@ -227,7 +227,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             if (t.Colors.m_ColorVariations == null) throw new InvalidOperationException("The variation list is missing.");
             foreach (var row in t.Colors.m_ColorVariations)
             {
-                if (row == null || row.m_Colors == null || row.m_Colors.Length != 3) throw new InvalidOperationException("An existing variation has an invalid colour array.");
+                if (row == null || row.m_Colors == null || row.m_Colors.Length != 3) throw new InvalidOperationException("An existing variation has an invalid color array.");
                 if (!string.IsNullOrEmpty(row.m_VariationGroup) && !names.Contains(row.m_VariationGroup)) throw new InvalidOperationException("An existing variation references a missing group.");
                 if (names.Count > 0 && string.IsNullOrEmpty(row.m_VariationGroup)) throw new InvalidOperationException("Assign the ungrouped variations to a group in the inspector first.");
             }
@@ -256,7 +256,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             }
             paletteRevision++;
             pairs = string.Join("\n", ps.ToArray()); channel2 = string.Join("\n", ws.ToArray()); staged = null;
-            status = "Loaded Channel 0 / Channel 1 pairs and Channel 2 colours from this group.";
+            status = "Loaded Channel 0 / Channel 1 pairs and Channel 2 colors from this group.";
         }
         static bool SameGroup(string a, string b) { return (a ?? "") == (b ?? ""); }
         void Preview()
@@ -282,13 +282,13 @@ namespace MW.EditorTools.Modules.ColourVariations
             copiedProperties = PropertiesCopy.Capture(target.Colors);
             copiedFrom = target.Mesh.name;
             pendingPasteTarget = null;
-            status = "Copied all Colour Properties from " + copiedFrom + ". Select the destination mesh, then click Paste colour settings. The copy remains available for repeated pastes.";
+            status = "Copied all Color Properties from " + copiedFrom + ". Select the destination mesh, then click Paste color settings. The copy remains available for repeated pastes.";
         }
         void PreparePaste()
         {
             CheckSelection(false);
-            if (copiedProperties == null) throw new InvalidOperationException("Copy Colour Properties from a source mesh first.");
-            if (target.Colors == null && !(target.Mesh is RenderPrefab) && !(target.Mesh is CharacterOverlay)) throw new InvalidOperationException("Colour Properties cannot be added to this prefab type.");
+            if (copiedProperties == null) throw new InvalidOperationException("Copy Color Properties from a source mesh first.");
+            if (target.Colors == null && !(target.Mesh is RenderPrefab) && !(target.Mesh is CharacterOverlay)) throw new InvalidOperationException("Color Properties cannot be added to this prefab type.");
             pendingPasteTarget = target; pendingPasteState = State(target);
         }
         void PasteProperties()
@@ -316,7 +316,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             undoTarget = target; undoWorld = CurrentWorld; undoState = State(target);
             pendingPasteTarget = null; staged = null; groupIndex = 0;
             if (target.Colors.active) LoadPalette();
-            status = "Pasted all Colour Properties to " + target.Mesh.name + (created ? " and added the component." : ".") + " Undo will " + (created ? "remove the added component." : "restore the previous settings.");
+            status = "Pasted all Color Properties to " + target.Mesh.name + (created ? " and added the component." : ".") + " Undo will " + (created ? "remove the added component." : "restore the previous settings.");
         }
         void Apply()
         {
@@ -352,7 +352,7 @@ namespace MW.EditorTools.Modules.ColourVariations
                 }
                 if (target != null && target.Mesh == undoTarget.Mesh) target.Colors = undoTarget.Colors;
                 undo = null; staged = null; pendingPasteTarget = null;
-                status = "Paste undone. " + (undoCreatedComponent ? "The added Colour Properties component was removed." : "The previous Colour Properties were restored.");
+                status = "Paste undone. " + (undoCreatedComponent ? "The added Color Properties component was removed." : "The previous Color Properties were restored.");
                 return;
             }
             var current = undoTarget.Colors.m_ColorVariations;

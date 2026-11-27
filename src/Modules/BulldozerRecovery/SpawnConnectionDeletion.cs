@@ -23,7 +23,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 var matches=source.Anchors.Where(a=>a.Id.Index==index).ToArray();if(matches.Length!=1)return null;
                 var anchor=matches[0];var seen=new HashSet<Entity>();while(anchor.Id!=source.Owner){if(!seen.Add(anchor.Id))return null;needed.Add(anchor.Id);if(anchor.Owner==source.Owner)break;anchor=source.Anchors.SingleOrDefault(a=>a.Id==anchor.Owner);if(anchor==null)return null;}
             }
-            return new AreaCompanionNetwork{Owner=source.Owner,Items=kept,Anchors=source.Anchors.Where(a=>needed.Contains(a.Id)).ToArray(),RootNets=source.RootNets.Where(id=>!removed.Contains(id)).ToArray(),RootLanes=source.RootLanes.Where(l=>!removed.Contains(l.m_SubLane)).ToArray()};
+            return new AreaCompanionNetwork{Owner=source.Owner,Items=kept,ConnectedRoad=source.ConnectedRoad,Anchors=source.Anchors.Where(a=>needed.Contains(a.Id)).ToArray(),RootNets=source.RootNets.Where(id=>!removed.Contains(id)).ToArray(),RootLanes=source.RootLanes.Where(l=>!removed.Contains(l.m_SubLane)).ToArray()};
         }
         private static bool SamePair(AreaCompanionNetwork.Item i,int a,int b)=>Endpoints(i).OrderBy(n=>n).SequenceEqual(new[]{a,b}.OrderBy(n=>n));
         private static bool Straight(AreaCompanionNetwork.Item item,AreaCompanionNetwork graph){
@@ -64,7 +64,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             // Only generated connections may change entity allocation/direction.
             if(projected.Anchors.Any(a=>map[a.Id]!=a.Id||!a.Transform.Equals(liveRetained.Anchors.Single(b=>b.Id==a.Id).Transform))||projected.Items.Any(i=>!Generated(i,projected)&&(map[i.Id]!=i.Id||!AreaCompanionNetwork.SameTypedData(i,liveRetained.Items.Single(a=>a.Id==map[i.Id]),false,true)))){reason="spawn closure: an editable companion or retained object identity/data changed";return null;}
             var items=after.Items.Select(i=>{var copy=i.DetachedCopy();var source=projected.Items.SingleOrDefault(e=>map[e.Id]==i.Id);if(source!=null&&source.HasSeed)copy.Seed=source.Seed;return copy;}).ToArray();
-            return new Projection{Network=new AreaCompanionNetwork{Owner=after.Owner,Items=items,Anchors=after.Anchors,RootNets=after.RootNets,RootLanes=after.RootLanes},RetainedMap=map,Removed=removed};
+            return new Projection{Network=new AreaCompanionNetwork{Owner=after.Owner,Items=items,ConnectedRoad=after.ConnectedRoad,Anchors=after.Anchors,RootNets=after.RootNets,RootLanes=after.RootLanes},RetainedMap=map,Removed=removed};
         }
     }
 }

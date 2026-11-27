@@ -35,9 +35,9 @@ namespace MW.EditorTools.Modules.Targeting
             try { Render(false); }
             catch (Exception error) {
                 try { Render(true); } catch (Exception cleanup) { Mod.Log.Error(cleanup,"Outline prototype cleanup failed; native renderer refresh required."); }
-                targeting?.SetOutlineStatus("Custom outline colours unavailable; native highlighting remains active.");
+                targeting?.SetOutlineStatus("Custom outline colors unavailable; native highlighting remains active.");
                 Enabled = false;
-                Mod.Log.Error(error,"Outline colour prototype disabled; editing and Undo remain active.");
+                Mod.Log.Error(error,"Outline color prototype disabled; editing and Undo remain active.");
             }
         }
         internal void RestoreForInspectorEdit() { if(World!=null&&World.IsCreated)Render(true); }
@@ -63,7 +63,7 @@ namespace MW.EditorTools.Modules.Targeting
             if(!restoreOnly && targeting!=null) targeting.GetOutlineTargets(out hovered,out selected);
             if(painted.Count==0 && (restoreOnly || (hovered==Entity.Null && selected==Entity.Null))) return;
             if(painted.Count==0 && !HasMesh(hovered) && !HasMesh(selected)) {
-                targeting?.SetOutlineStatus("This target has no eligible mesh outline; native gizmo colour is unchanged in this prototype.");
+                targeting?.SetOutlineStatus("This target has no eligible mesh outline; native gizmo color is unchanged in this prototype.");
                 return;
             }
             var manager=World.GetExistingSystemManaged<BatchManagerSystem>();
@@ -87,8 +87,8 @@ namespace MW.EditorTools.Modules.Targeting
                 if(selected!=Entity.Null) count+=PaintTarget(selected,new Color(.1f,.9f,1f,1f),groups,instances);
                 if(hovered!=Entity.Null && hovered!=selected) count+=PaintTarget(hovered,new Color(1f,.8f,.15f,1f),groups,instances);
                 targeting.SetOutlineStatus(hovered==Entity.Null && selected==Entity.Null ? "" : count>0 ?
-                    "Outline prototype: gold hover, cyan selected. Native gizmos may retain the game's colour." :
-                    "This target has no eligible mesh outline; native gizmo colour is unchanged in this prototype.");
+                    "Outline prototype: gold hover, cyan selected. Native gizmos may retain the game's color." :
+                    "This target has no eligible mesh outline; native gizmo color is unchanged in this prototype.");
             } finally {
                 manager.AddNativeBatchGroupsReader(default(JobHandle));
                 manager.AddNativeBatchInstancesWriter(default(JobHandle));

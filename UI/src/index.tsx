@@ -3,25 +3,142 @@ import {bindValue, trigger, useValue} from "cs2/api";
 import {ModRegistrar, getModule} from "cs2/modding";
 import {Button, Tooltip} from "cs2/ui";
 import {NativePanel} from "./native-panel";
-import {MultiSaveContent,registerWorkspaceSaveAll} from "./multi-save";
+import {registerWorkspaceSaveAll} from "./multi-save";
 import {ColourVariationsContent} from "./colours/window";
-import {ComponentsContent} from "./components";
+import {ComponentsContent, type ComponentTask} from "./components";
 import {registerViewportRowHighlight} from "./viewport-row-highlight";
 import {registerComponentHeadings} from "./component-headings";
-import {PropReplacerContent,Targeting} from "./prop-replacer";
+import {PropReplacerContent,ReplaceViewportHint,Targeting} from "./prop-replacer";
+import {registerReplaceToolMode} from "./replace-tool-mode";
 import launcherIcon from "./assets/mw-editor-tools.png";
 import {launcherLeft} from "./launcher-position";
 import "./style.scss";
 import {TabErrorBoundary} from "./tab-error-boundary";
 import {editorToolsState} from "./editor-tools-state";
 type Options = {confirmation:boolean; recovery:boolean; shortcuts:boolean; inspectorControls:boolean; historyDepth:number; undoKey:string; redoKey:string; undoModifiers:number; redoModifiers:number; windowX:number; windowY:number};
-type State = {targeting?:Targeting;available:boolean;visible:boolean;asset:string;status:string;bulldozerDiagnostic:string;undo:number;redo:number;undoTarget:string;redoTarget:string;canArmMainTest:boolean;canArmBulldozerTest:boolean;nestedHistoryEnabled:boolean;mainHistoryEnabled:boolean;canUndo:boolean;canRedo:boolean;recent:string[];positionRevision:number;settings:Options;protectedComponents:boolean;installedRecovery:boolean};
+type State = {overview?:OverviewState;probability?:ProbabilityState;targeting?:Targeting;available:boolean;visible:boolean;asset:string;status:string;bulldozerDiagnostic:string;undo:number;redo:number;undoTarget:string;redoTarget:string;canArmMainTest:boolean;canArmBulldozerTest:boolean;nestedHistoryEnabled:boolean;mainHistoryEnabled:boolean;canUndo:boolean;canRedo:boolean;recent:string[];positionRevision:number;settings:Options;protectedComponents:boolean;installedRecovery:boolean};
 const binding = editorToolsState;
 const width = bindValue<number>("editorHierarchy","width",500);
 const command = (value:string) => trigger("mwEditorTools","command",value);
 const shortcutLabel = (mask:number,key:string) => [mask&1?"Ctrl":"",mask&2?"Shift":"",mask&4?"Alt":"",mask&8?"Windows":"",key].filter(Boolean).join("+");
-const tabs = ["Replacer","Components","Colours","Multi-Save"];
-const introductions = ["Replace individual or matching elements in the viewport or component lists.","Copy component settings, transfer localisation, or number a pack.","Create and randomise colour variations for your asset.","Save all unlocked assets in your workspace."];
+const tabs = ["Replace","Components","Colors","Tools"];
+type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;writable:boolean;canRestore:boolean};
+
+type ToolSection = "probability"|"overview";
+type OverviewState = {
+    name:string; type:string; thumbnail?:string; locale?:string; readOnly:boolean; plotWidth:number; plotDepth:number;
+    localizationAvailable:boolean; translations:{locale:string;name?:string;description?:string}[];
+    elements:Record<string,number>; variationGroups:number; variations:number; swatches:string[];
+    placed:boolean; roadConnected?:boolean; requiresNetwork?:boolean; issues:{code:string;severity:string;element?:string}[];
+};
+
+const issueLabels: Record<string,string> = {
+    NoRoadAccess:"Road connection missing", NoCarAccess:"Car access missing", NoPedestrianAccess:"Pedestrian access missing",
+    NoTrainAccess:"Train access missing", NoTrackAccess:"Track connection missing", NoPortAccess:"Port access missing",
+    NoCargoAccess:"Cargo access missing", NoBicycleAccess:"Bicycle access missing", PathfindFailed:"No route found",
+    BlocksConnection:"Blocks a connection", NotAllowedOnNet:"Placement disallowed on this network"
+};
+const readableName = (name:string) => name.replace(/Prefab$/,"").replace(/([a-z0-9])([A-Z])/g,"$1 $2");
+
+function OverviewThumbnail({src}: {src?:string}) {
+    const [failed,setFailed]=useState(false);
+    return <div className="mw-overview-thumbnail-box">
+        {src && !failed ? <img src={src} alt="" className="mw-overview-thumbnail" onError={()=>setFailed(true)}/>
+            : <span className="mw-overview-default-icon" role="img" aria-label="Default asset icon"/>}
+    </div>;
+}
+
+function OverviewContent({state,onColours}: {state?:OverviewState;onColours:()=>void}) {
+    const [details,setDetails]=useState(false);
+    useEffect(() => {
+        command("overviewOpen");
+        return () => command("overviewClose");
+    }, []);
+    const theme=getModule("game-ui/editor/themes/editor-button.module.scss","classes");
+    const classes=getModule("game-ui/editor/widgets/button/button.module.scss","classes");
+    if(!state) return null;
+    const translations=state.translations;
+    const translation=translations.find(entry=>entry.locale===state.locale);
+    const counts=Object.entries(state.elements).sort(([left,a],[right,b])=>b-a||left.localeCompare(right));
+    return <div className="mw-overview">
+        <section className="mw-task-card mw-overview-details" aria-label="Asset details">
+            <OverviewThumbnail key={state.thumbnail} src={state.thumbnail}/>
+            <div className="mw-overview-properties">
+                <div className="mw-overview-property"><strong>Asset type:</strong><span>{readableName(state.type)}</span></div>
+                <div className="mw-overview-property"><strong>Plot size:</strong><span>{state.plotWidth>0 && state.plotDepth>0
+                    ? `${state.plotWidth}x${state.plotDepth} cells` : "—"}</span></div>
+                {state.readOnly && <div className="mw-task-caption">Read-only</div>}
+            </div>
+        </section>
+        <section className="mw-task-card">
+            <h3>Localization</h3>
+            {state.localizationAvailable ? <>
+                <div className="mw-overview-value">{translation?.name || "Not localized"}</div>
+                <p>{translation?.description ? (translation.description.length>140 ? translation.description.slice(0,140)+"…" : translation.description) : "Not localized"}</p>
+                {(translations.length>1 || !translation && translations.length>0 || (translation?.description?.length??0)>140) &&
+                    <Button className={`${classes.button} mw-editor-secondary`} theme={theme} aria-expanded={details}
+                        onSelect={()=>setDetails(!details)}>{details?"Hide translations":"View translations"}</Button>}
+                {details && translations.map(entry=><div className="mw-overview-translation" key={entry.locale}>
+                    <div className="mw-overview-value">{entry.locale}{entry.name?" · "+entry.name:""}</div>
+                    {entry.description && <p>{entry.description}</p>}
+                </div>)}
+            </> : <div className="mw-task-caption">Localization unavailable</div>}
+        </section>
+        <section className="mw-task-card">
+            <h3>Bound elements</h3>
+            {counts.length ? <dl className="mw-overview-counts">{counts.map(([label,count])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
+                : <div className="mw-task-caption">No directly bound elements</div>}
+        </section>
+        <section className="mw-task-card">
+            <h3>Color variations</h3>
+            <div className="mw-component-transfer-row mw-overview-colours-row">
+                <span className="mw-task-caption">{state.variations>0 ? `${state.variations} variations · ${state.variationGroups} groups` : "No variations"}</span>
+                {state.swatches.map(colour=><span key={colour} className="mw-overview-swatch" style={{backgroundColor:colour}} title={colour}/>)}
+                {state.variations>0 && <Button className={`${classes.button} mw-editor-secondary`} theme={theme} onSelect={onColours}>View colors</Button>}
+            </div>
+        </section>
+        {(state.requiresNetwork || state.roadConnected || state.issues.length>0) && <section className="mw-task-card">
+            <h3>Issues</h3>
+            {state.requiresNetwork && !state.roadConnected ? <div className="mw-task-caption">Place on network for diagnostics.</div>
+                : state.issues.length>0 ? <ul className="mw-overview-issues">{state.issues.map((issue,index)=><li key={index}>
+                <strong>{issueLabels[issue.code]||readableName(issue.code)}</strong>{issue.element && <span className="mw-task-caption"> · {issue.element}</span>}
+            </li>)}</ul> : <div className="mw-task-caption">No issues</div>}
+        </section>}
+    </div>;
+}
+
+function ProbabilityContent({state}: {state?:ProbabilityState}) {
+    const [types,setTypes] = useState(1);
+    useEffect(() => {
+        command("probabilityOpen");
+        return () => command("probabilityClose");
+    }, []);
+    const theme = getModule("game-ui/editor/themes/editor-button.module.scss","classes");
+    const classes = getModule("game-ui/editor/widgets/button/button.module.scss","classes");
+    const count = !state ? 0 : ((types&1) ? state.foliage : 0) + ((types&2) ? state.props : 0);
+    return <div className="mw-task-card">
+            <div className="mw-probability-types" role="group" aria-label="Object types">
+                {[[1,"Foliage"],[2,"Props"]].map(([value,label])=>{
+                    const flag=Number(value), checked=(types&flag)!==0;
+                    return <Button key={flag} className="mw-component-field-option" theme={theme} role="checkbox"
+                        aria-checked={checked} onSelect={()=>setTypes(types^flag)}>
+                        <span className="mw-component-field-check" aria-hidden="true">{checked?"✓":""}</span>{label}
+                    </Button>;
+                })}
+            </div>
+            <div className="mw-tools-actions">
+                <Button className={classes.button} theme={theme} data-primary={true}
+                    disabled={!state?.writable||count===0} onSelect={()=>command(`probabilityApply|${state!.revision}|${types}|${count}`)}>Set to 100%</Button>
+                <Button className={classes.button} theme={theme} disabled={!state?.canRestore}
+                    onSelect={()=>command(`probabilityRestore|${state!.revision}`)}>Restore previous values</Button>
+            </div>
+            {state?.writable && <div className="mw-task-caption mw-probability-count">{`${count} bound placements will change`}</div>}
+            {(state?.status || (state?.asset && !state.writable)) && <div className="mw-task-caption" role="status">
+                {state.status || "No editable bound placements or editor is busy."}
+            </div>}
+        </div>;
+}
+
 function Launcher() {
     const raw = useValue(binding), workspaceWidth = useValue(width);
     const slot = useRef<HTMLDivElement>(null);
@@ -73,6 +190,10 @@ function Launcher() {
 function Tools() {
     const raw = useValue(binding), workspaceWidth = useValue(width);
     const [tab,setTab] = useState(tabs[0]);
+    const [toolSection,setToolSection] = useState<ToolSection>("probability");
+    const [componentTask,setComponentTask] = useState<ComponentTask>("components");
+    const [componentFields,setComponentFields] = useState(false);
+    const [colourChannels,setColourChannels] = useState([true,true,true]);
 
 
     const state = JSON.parse(raw) as State;
@@ -115,25 +236,36 @@ function Tools() {
     const button = (label:string,action:()=>void,disabled=false) => <Button className={buttonClasses.button} theme={theme} onSelect={action} disabled={disabled}>{label}</Button>;
     return <>
         {state.visible && <NativePanel key={state.positionRevision} className="mw-tools-panel"
+            onTitleClose={()=>command("close")}
             initialPosition={{x:state.settings.windowX,y:state.settings.windowY}}
             onPositionChange={position=>trigger("mwEditorTools","windowPosition",JSON.stringify({...position,revision:state.positionRevision}))}
-            header={<div className="mw-tools-heading"><span>MW Editor Tools</span><div className="mw-tools-header-actions"><Tooltip tooltip={`${shortcutLabel(state.settings.undoModifiers,state.settings.undoKey)} · Undo the last supported replacement, move, node edit or deletion. ${state.canUndo?"Ready to undo.":state.status||state.bulldozerDiagnostic||"No supported action to undo."}`}><div>{button("Undo",()=>command("undo"),!state.canUndo)}</div></Tooltip>{button("Close",()=>command("close"))}</div></div>}>
+            header={<div className="mw-tools-heading"><span>MW Editor Tools</span><div className="mw-tools-header-actions"><Tooltip tooltip={`${shortcutLabel(state.settings.undoModifiers,state.settings.undoKey)} · Undo the last supported replacement, move, node edit or deletion. ${state.canUndo?"Ready to undo.":state.status||state.bulldozerDiagnostic||"No supported action to undo."}`}><div>{button("Undo",()=>command("undo"),!state.canUndo)}</div></Tooltip></div></div>}>
             <div className="mw-tools-body">
                 <div className="mw-tools-tabs" role="tablist" aria-label="Editor tools">{tabs.map((name,index)=><Button key={name} id={`mw-tools-tab-${index}`} role="tab" aria-selected={tab===name} aria-controls="mw-tools-section" theme={theme} selected={tab===name} onSelect={()=>setTab(name)}>{name}</Button>)}</div>
                 <div className="mw-tools-section" id="mw-tools-section" role="tabpanel" aria-labelledby={`mw-tools-tab-${tabs.indexOf(tab)}`}>
-                <p className="mw-tools-introduction">{introductions[tabs.indexOf(tab)]}</p>
                 <TabErrorBoundary key={tab}>
-                {tab===tabs[0] && <PropReplacerContent targeting={state.targeting}/>}
-                {tab===tabs[1] && <ComponentsContent/>}
-                {tab===tabs[2] && <ColourVariationsContent/>}
-                {tab===tabs[3] && <MultiSaveContent/>}
+                {tab===tabs[0] && <PropReplacerContent/>}
+                {tab===tabs[1] && <ComponentsContent activeTask={componentTask} onTaskChange={setComponentTask} fieldsOpen={componentFields} onFieldsOpenChange={setComponentFields}/>}
+                {tab===tabs[2] && <ColourVariationsContent asset={state.asset} channels={colourChannels} onChannelToggle={index=>setColourChannels(previous=>previous.map((open,channel)=>channel===index?!open:open))}/>}
+                {tab===tabs[3] && <section aria-label="Tools">
+                    <div className="mw-tools-context">{state.overview?.name || (state.asset && state.asset!=="No asset selected" ? state.asset : "Select an asset in Object Info.")}</div>
+                    <nav className="mw-component-tasks" aria-label="Tool sections">
+                        {([["probability","Probability"],["overview","Asset overview"]] as const).map(([key,label])=>
+                            <div className="mw-tools-button-wrap" key={key}>
+                                <Button className={buttonClasses.button} theme={theme} selected={toolSection===key}
+                                    aria-current={toolSection===key||undefined} onSelect={()=>setToolSection(key)}>{label}</Button>
+                            </div>)}
+                    </nav>
+                    {toolSection==="probability" ? <ProbabilityContent state={state.probability}/>
+                        : <OverviewContent state={state.overview} onColours={()=>setTab("Colors")}/>}
+                </section>}
                 </TabErrorBoundary>
                 </div>
             </div>
         </NativePanel>}
     </>;
 }
-const register:ModRegistrar = registry => {registerWorkspaceSaveAll(registry);registerComponentHeadings(registry);registerViewportRowHighlight(registry);registry.append("Editor",Launcher);registry.append("Editor",Tools);};
+const register:ModRegistrar = registry => {registerWorkspaceSaveAll(registry);registerComponentHeadings(registry);registerViewportRowHighlight(registry);registerReplaceToolMode(registry);registry.append("Editor",Launcher);registry.append("Editor",Tools);registry.append("Editor",ReplaceViewportHint);};
 export const hasCSS = true;
 export default register;
 

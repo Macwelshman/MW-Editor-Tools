@@ -9,12 +9,15 @@
 .mwet-colors-resize-handle::after { content: ''; display: block; width: 12rem; height: 12rem; margin-left: 7rem; border-right: 3rem solid #a8bac6; border-bottom: 3rem solid #a8bac6; }
 .mwet-colors-actions { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: 5rem; }
 .mwet-colors-actions > * { margin-right: 8rem; }
+.mwet-placement-color-selection { display:flex; align-items:center; justify-content:space-between; margin-bottom:8rem; }
+.mwet-placement-color-name, .mwet-placement-color-copied { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.mwet-placement-color-variation { flex-shrink:0; margin-left:8rem; white-space:nowrap; }
 .mwet-colors-footer-actions { flex-wrap: nowrap; }
 .mwet-colors-footer-actions > * { flex: 1 1 0; min-width: 0; }
 .mwet-colors-wide { width: 100%; margin-top: 5rem; }
 .mwet-colors-native-window h3 { font-size: var(--fontSizeM); text-transform: uppercase; margin: 10rem 0 3rem; }
+.mwet-colors-native-window .mwet-placement-color h3 { text-transform:none; }
 .mwet-colors-native-window p { margin: 2rem 0; line-height: 1.15; }
-.mwet-colors-native-window .mwet-colors-target-name { font-size: 20rem; line-height: 1.2; font-weight: bold; color: #ffd044; margin-bottom: 7rem; }
 .mwet-colors-target-choice { display: flex; align-items: center; }
 .mwet-colors-target-choice select { flex: 1 1 0; min-width: 0; margin-left: 8rem; font: inherit; }
 .mwet-colors-info { overflow-x: auto; }
@@ -57,7 +60,6 @@
 /* Compact text scale with the vanilla font and button appearance. */
 .mwet-colors-native-window { width: 500rem; height: 700rem; font-size: 14rem; }
 .mwet-colors-native-window h3 { font-size: 15rem; margin-top: 7rem; }
-.mwet-colors-native-window .mwet-colors-target-name { font-size: 18rem; }
 .mwet-colors-native-window .mwet-colors-button { font-size: 14rem; }
 .mwet-colors-native-window .mwet-colors-number, .mwet-colors-native-window .mwet-colors-status, .mwet-colors-native-window .mwet-colors-warning { font-size: 12rem; }
 .mwet-colors-loaded-row { min-height: 28rem; padding: 2rem 0; }
@@ -82,7 +84,6 @@
 .mwet-colors-native-window { font-size: var(--fontSizeS); }
 .mwet-colors-native-window .mwet-colors-button, .mwet-colors-native-window .mwet-colors-number, .mwet-colors-native-window .mwet-colors-status, .mwet-colors-native-window .mwet-colors-warning { font-size: var(--fontSizeS); }
 .mwet-colors-native-window h3 { font-size: var(--fontSizeM); }
-.mwet-colors-native-window .mwet-colors-target-name { font-size: var(--fontSizeM); }
 .mwet-colors-native-window .mwet-colors-info p { line-height: 1.3em; }
 .mwet-colors-loaded-row { min-height: 38rem; }
 .mwet-colors-loaded-scroll { height: 190rem; }
@@ -105,17 +106,7 @@
 .mwet-colors-preview-list { height: 160rem; }
 .mwet-colors-preview-colors .mwet-colors-swatch { width: 96rem; height: 32rem; }
 
-.mwet-colors-group-mode { margin: 8rem 0 4rem; }
-.mwet-colors-group-mode-label { display: block; margin-bottom: 4rem; }
 .mwet-colors-group-mode-options { display: flex; align-items: center; }
-.mwet-colors-radio-option { display: flex; align-items: center; margin-right: 12rem; padding: 6rem 10rem; cursor: pointer; color: #fff; background-color: rgba(0,0,0,.2); border: 2rem solid #718591; border-radius: 4rem; }
-.mwet-colors-radio-option > span { margin-left: 7rem; }
-.mwet-colors-radio-option.mwet-colors-radio-selected { color: #fff; background-color: #34596b; border-color: #ffc05f; }
-.mwet-colors-radio-option:hover { background-color: #34596b; }
-.mwet-colors-radio-option .mwet-colors-radio-indicator { display: flex; align-items: center; justify-content: center; width: 18rem; height: 18rem; margin-left: 0; flex-shrink: 0; border: 2rem solid #a8bac6; border-radius: 50%; }
-.mwet-colors-radio-selected .mwet-colors-radio-indicator { border-color: #ffc05f; }
-.mwet-colors-radio-indicator > span { width: 8rem; height: 8rem; border-radius: 50%; background-color: transparent; }
-.mwet-colors-radio-selected .mwet-colors-radio-indicator > span { background-color: #ffc05f; }
 
 /* Explicit list heights prevent nested flex layouts from collapsing the swatches. */
 .mwet-colors-native-window { width: 700rem; height: 1180rem; max-height: 96vh; }
@@ -126,7 +117,6 @@
 .mwet-colors-native-window .mwet-colors-info p { white-space: normal; overflow-wrap: break-word; line-height: 1.3em; }
 .mwet-colors-target-name, .mwet-colors-radio-option > span { white-space: normal; overflow-wrap: break-word; }
 .mwet-colors-group-mode-options { flex-wrap: wrap; }
-.mwet-colors-radio-option { margin-bottom: 4rem; }
 
 /* Independent row beside Multi-save; neighbours retain their own layout. */
 .mwet-colors-colors-launcher { position: fixed; top: 65rem; z-index: 10; pointer-events: auto; }
@@ -155,7 +145,6 @@
 .mwet-colors-fixed-controls .mwet-colors-status { overflow: visible; }
 .mwet-colors-native-window { height: 880rem; }
 .mwet-colors-combination-summary { padding: 8rem 14rem; border-top: 1rem solid rgba(255,255,255,.12); }
-.mwet-colors-copy-actions { display: flex; flex-wrap: nowrap; margin-top: 6rem; } .mwet-colors-copy-actions .mwet-colors-button { flex: 1 1 0; min-height: 44rem; padding: 10rem 16rem; font-size: var(--fontSizeM); } .mwet-colors-copy-actions .mwet-colors-button:last-child { margin-right: 0; }
 .mwet-colors-picker-overlay { display: block; background: transparent; pointer-events: none; } .mwet-colors-picker-dialog { position: fixed; pointer-events: auto; } .mwet-colors-footer .mwet-colors-combination-summary { padding: 0 0 8rem; border: 0; } .mwet-colors-combination-summary p { margin: 0 0 3rem; white-space: normal; line-height: 1.3em; } .mwet-colors-native-window { height: 1020rem; }
 
 /* Shared window owns geometry; colour content scrolls in its section. */
@@ -164,3 +153,19 @@
 .mwet-colors-integrated .mwet-colors-loaded-row { height:42rem; min-height:42rem; }
 .mwet-colors-integrated .mwet-colors-loaded-static { height:auto; min-height:0; flex:0 0 auto; }
 .mwet-colors-integrated .mwet-colors-loaded-scroll { height:126rem; min-height:126rem; flex:0 0 auto; }
+
+.mwet-colors-settings-row .mwet-colors-button { margin:0; }
+.mwet-colors-generate-row { justify-content:space-between; }
+.mwet-colors-generate-row .mwet-colors-preview-button { margin:0; }
+
+.mwet-colors-integrated .mwet-colors-footer { padding:8rem 0 0; }
+
+.mwet-colors-context, .mwet-colors-integrated, .mwet-colors-integrated .mw-task-caption,
+.mwet-colors-integrated .mwet-colors-status, .mwet-colors-integrated .mwet-colors-warning,
+.mwet-colors-integrated select, .mwet-colors-integrated option,
+.mw-tools-panel .mwet-colors-integrated button, .mwet-colors-picker-dialog button,
+.mwet-colors-picker-dialog input { color:#fff; }
+.mwet-colors-integrated .mwet-colors-number, .mwet-colors-integrated .mwet-colors-preview-hint { opacity:1; }
+.mw-tools-panel .mwet-colors-integrated button[data-primary="true"]:not(:disabled) { color:#fff; background:#315d74; }
+.mw-tools-panel .mwet-colors-integrated button[data-primary="true"]:hover:not(:disabled) { background:#3e7088; }
+.mwet-colors-group-mode-options { gap:8rem; }

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using Game.Prefabs;
+using Game.SceneFlow;
 using Game.UI.Editor;
 using Colossal.UI.Binding;
 using UnityEngine;
@@ -13,18 +14,19 @@ namespace MW.EditorTools.Modules.ComponentManager.Systems {
   private static Dictionary<int,string[]> ReadFieldChoices(string json)=>FieldChoiceReader.Read(json);
   [Serializable] private sealed class PackRequest {public string action="",token="",scanToken="",planToken="",kind="",pattern=null,locale="",text="";public bool usePattern=false;public string start="100",step="1";public int[] ids=null;}
   [Serializable] private sealed class PackRow {public int id,current,priority;public string name,reason;public bool eligible;}
-  [Serializable] private sealed class PackState {public string scanToken="",planToken="",status="",nameClipboard="Empty",descriptionClipboard="Empty";public PackRow[] rows=new PackRow[0],preview=new PackRow[0];public bool canApply,canRestorePriorities,canRestoreLocale,hasName,hasDescription;}
+  [Serializable] private sealed class PackState {public string scanToken="",planToken="",status="",nameClipboard="Empty",descriptionClipboard="Empty",namePreviewToken="",descriptionPreviewToken="",localeStatusToken="",localePreviewToken="",localizedName="",localizedDescription="";public PackRow[] rows=new PackRow[0],preview=new PackRow[0];public bool canApply,canRestorePriorities,canRestoreLocale,hasName,hasDescription;}
   private ValueBinding<string> packBinding;private PackState packState=new PackState();
-  private PriorityBatch priorities;private readonly LocalizationTransfer localisation=new LocalizationTransfer();
+  private PriorityBatch priorities;private readonly LocalizationTransfer localization=new LocalizationTransfer();
   private PrefabBase[] scanned=new PrefabBase[0];private long packRevision;private Action packBeforeWrite;
   private void CreatePackBindings(){priorities=new PriorityBatch(World);AddBinding(packBinding=new ValueBinding<string>("mwComponentTool","packState","{}"));}
-  private void ClearPackSession(){scanned=new PrefabBase[0];priorities=new PriorityBatch(World);localisation.Clear();packState=new PackState();packRevision++;PublishPack();}
-  private void PublishPack(){packState.hasName=localisation.Has("name");packState.hasDescription=localisation.Has("description");packState.nameClipboard=localisation.Summary("name");packState.descriptionClipboard=localisation.Summary("description");packState.canRestoreLocale=localisation.CanRestore;packState.canRestorePriorities=priorities?.CanRestore==true;packBinding?.Update(PackJson.Write(packState));}
+  private void ClearPackSession(){scanned=new PrefabBase[0];priorities=new PriorityBatch(World);localization.Clear();packState=new PackState();packRevision++;PublishPack();}
+  private void PublishPack(){packState.hasName=localization.Has("name");packState.hasDescription=localization.Has("description");packState.nameClipboard=localization.Summary("name");packState.descriptionClipboard=localization.Summary("description");packState.canRestoreLocale=localization.CanRestore;packState.canRestorePriorities=priorities?.CanRestore==true;packBinding?.Update(PackJson.Write(packState));}
   private bool TryPackCommand(string command){
    if(command==null||!command.StartsWith("pack|",StringComparison.Ordinal))return false;
    try{
+    packState.localeStatusToken="";
     if(command.Length>100000)throw new ArgumentException("Pack request too large.");var request=PackJson.Read<PackRequest>(command.Substring(5));if(request==null)throw new ArgumentException("Invalid pack request.");
-    priorities.BeforeWrite=packBeforeWrite;localisation.BeforeWrite=packBeforeWrite;
+    priorities.BeforeWrite=packBeforeWrite;localization.BeforeWrite=packBeforeWrite;
     if(request.action=="scan"){
      priorities.Invalidate();packState.canApply=false;packState.preview=new PackRow[0];scanned=PriorityBatch.Workspace(World);
      if(scanned.Length>1000)throw new InvalidOperationException("Workspace exceeds 1000 assets. Reduce it first.");
@@ -43,12 +45,21 @@ namespace MW.EditorTools.Modules.ComponentManager.Systems {
      if(!packState.canApply||request.planToken!=packState.planToken)throw new InvalidOperationException("Priority preview changed. Preview again.");
      priorities.Apply();packState.canApply=false;packState.status="Priorities applied to the previewed assets. Thumbnails preserved; save assets normally when satisfied.";
     }else if(request.action=="priorityRestore"){priorities.Restore();packState.status="Previous priorities restored. Save assets normally when satisfied.";}
-    else if(request.action=="localeClear"){localisation.Clear();packState.status="Localisation clipboards cleared.";}
-    else if(request.action=="localeCopy"||request.action=="localePaste"||request.action=="localeRestore"||request.action=="localeAddName"||request.action=="localeAddDescription"){
+    else if(request.action=="localeClear"){localization.Clear();packState.namePreviewToken=packState.descriptionPreviewToken="";packState.status="Localization clipboards cleared.";}
+    else if(request.action=="localePreview"||request.action=="localeCopy"||request.action=="localePaste"||request.action=="localeRestore"||request.action=="localeAddName"||request.action=="localeAddDescription"){
      PrefabBase prefab;object selection;var fresh=EditorSelectionReader.Read(World,out prefab,out selection);TrackSelection(fresh,prefab,selection);
      if(!fresh.hasAsset||request.token!=fresh.selectionToken)throw new InvalidOperationException("Asset selection changed. Try again.");
      var inspector=World.GetExistingSystemManaged<InspectorPanelSystem>();
-     packState.status=request.action=="localeCopy"?localisation.Copy(inspector,prefab,request.kind):request.action=="localeAddDescription"?localisation.AddDescription(inspector,TransferTarget.Resolve(World,prefab,selection),request.locale,request.text):request.action=="localeAddName"?localisation.AddName(inspector,TransferTarget.Resolve(World,prefab,selection),request.locale,request.text):request.action=="localePaste"?localisation.Paste(inspector,TransferTarget.Resolve(World,prefab,selection),request.kind):localisation.Restore(inspector,TransferTarget.Resolve(World,prefab,selection));state=fresh;Decorate();Publish();
+     packState.localeStatusToken=request.token;
+     packState.status=request.action=="localePreview"?"":request.action=="localeCopy"?localization.Copy(inspector,prefab,request.kind):request.action=="localeAddDescription"?localization.AddDescription(inspector,TransferTarget.Resolve(World,prefab,selection),request.locale,request.text):request.action=="localeAddName"?localization.AddName(inspector,TransferTarget.Resolve(World,prefab,selection),request.locale,request.text):request.action=="localePaste"?localization.Paste(inspector,TransferTarget.Resolve(World,prefab,selection),request.kind):localization.Restore(inspector,TransferTarget.Resolve(World,prefab,selection));
+     if(request.action=="localeCopy"){
+      if(request.kind=="name")packState.namePreviewToken=request.token;
+      else packState.descriptionPreviewToken=request.token;
+     }
+     packState.localePreviewToken="";
+     var preview=localization.Preview(inspector,prefab,GameManager.instance.localizationManager.activeLocaleId);
+     packState.localizedName=preview[0];packState.localizedDescription=preview[1];packState.localePreviewToken=request.token;
+     state=fresh;Decorate();Publish();
     }else throw new ArgumentException("Unknown pack action.");
    }catch(Exception error){packState.status="Not completed: "+(error.InnerException?.Message??error.Message);MW.EditorTools.Mod.Log.Warn("Pack editing: "+packState.status);}
    PublishPack();return true;

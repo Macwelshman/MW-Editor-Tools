@@ -33,7 +33,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private static AreaCompanionNetwork WithPeers(AreaCompanionNetwork graph,AreaCompanionNetwork.Anchor[] peers){
             if(peers==null)return graph;
             foreach(var p in peers){var matches=graph.Anchors.Where(a=>a.Id==p.Id).ToArray();if(matches.Length>1||matches.Any(a=>a.Owner!=p.Owner||!ReferenceEquals(a.Prefab,p.Prefab)||!a.Transform.Equals(p.Transform)||a.HasLocal!=p.HasLocal||!a.Local.Equals(p.Local)))return null;}
-            return new AreaCompanionNetwork{Owner=graph.Owner,Items=graph.Items,RootNets=graph.RootNets,RootLanes=graph.RootLanes,Anchors=graph.Anchors.Concat(peers.Where(p=>!graph.Anchors.Any(a=>a.Id==p.Id))).ToArray()};
+            return new AreaCompanionNetwork{Owner=graph.Owner,Items=graph.Items,RootNets=graph.RootNets,RootLanes=graph.RootLanes,ConnectedRoad=graph.ConnectedRoad,Anchors=graph.Anchors.Concat(peers.Where(p=>!graph.Anchors.Any(a=>a.Id==p.Id))).ToArray()};
         }
         internal static Proof Validate(AreaCompanionNetwork before,AreaCompanionNetwork after,Entity target,out string reason,Game.Objects.Transform? markerOwner=null,AreaCompanionNetwork.Anchor[] oldPeers=null,AreaCompanionNetwork.Anchor[] newPeers=null){
             reason=null;if(before==null||after==null||before.Owner!=after.Owner){reason="marker move owner differs";return null;}

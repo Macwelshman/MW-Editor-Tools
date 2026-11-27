@@ -96,7 +96,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var retained=forestBefore!=null?original.Where((value,index)=>index!=descriptor).ToArray():original.Where(value=>!ReferenceEquals(value.m_Object,nestedBefore[0].Prefab)).ToArray();
             var actual=after.Values.ContainsKey(key)?(ObjectSubObjectInfo[])after.Values[key].Materialize():Array.Empty<ObjectSubObjectInfo>();
             bool entries=DescriptorPermutation.Matches(retained,actual);
-            var changed=before.Fields.Where(field=>field.Owner.GetType().Name+"."+field.Field.Name!=key&&!AreaAncillaryMatches(field)).Select(field=>field.Owner.GetType().Name+"."+field.Field.Name).ToArray();
+            var changed=before.Fields.Where(field=>field.Owner.GetType().Name+"."+field.Field.Name!=key&&!AreaAncillaryMatches(field)&&!IsRetainedAreaRewrite(field)).Select(field=>field.Owner.GetType().Name+"."+field.Field.Name).ToArray();
             if(!entries||changed.Length!=0){
                 Mod.Log.Info("Nested removal refused: retained entries match="+entries+" expected="+retained.Length+" actual="+actual.Length+" other changed fields="+string.Join(",",changed));
                 int reported=0;

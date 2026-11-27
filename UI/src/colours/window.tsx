@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { bindValue, trigger, useValue } from "cs2/api";
 import { Button as GameButton, Scrollable, Tooltip } from "cs2/ui";
-import { EditorButton, RadioOption } from "./native-panel";
 import { color, paletteRows } from "./palette";
+import { getModule } from "cs2/modding";
 import { ColorPicker } from "./color-picker";
 import "./window.scss";
 
@@ -17,13 +17,16 @@ type State = {
     windowX?: number; windowY?: number;
 };
 const stateBinding = bindValue<string>("mwEditorToolsColors", "state", "{}");
+const placementBinding = bindValue<string>("mwPropReplacer", "state", "{}");
 const command = (action: string, extra = {}) => trigger("mwEditorToolsColors", "command", JSON.stringify({ action, ...extra }));
-function Button({ className = "", ...props }: React.ComponentProps<typeof GameButton>) {
-    return <EditorButton {...props} className={"mwet-colors-button " + className} />;
+function Button({ className = "", variant, ...props }: React.ComponentProps<typeof GameButton>) {
+    const theme = getModule("game-ui/editor/themes/editor-button.module.scss", "classes");
+    const classes = getModule("game-ui/editor/widgets/button/button.module.scss", "classes");
+    return <GameButton {...props} theme={theme} data-primary={variant==="primary"} className={`${classes.button} mwet-colors-button ${className}`} />;
 }
 export function Swatch({ value, channel, showHex = true }: { value: string; channel: number; showHex?: boolean }) {
     const fill = color(value);
-    return <div className="mwet-colors-color" title={fill ? value : "Invalid hex colour"}>
+    return <div className="mwet-colors-color" title={fill ? value : "Invalid hex color"}>
         <span className="mwet-colors-channel">{`Channel ${channel}`}</span>
         <span className="mwet-colors-swatch" style={{ backgroundColor: fill || "transparent" }}>{!fill && "!"}</span>
         {showHex && <span className="mwet-colors-value">{value}</span>}
@@ -33,44 +36,67 @@ function LoadedColors({ text, channel, onChange }: { text: string; channel: numb
     const rows = paletteRows(text);
     const [editing, setEditing] = useState<number | null>(null);
     const [anchor, setAnchor] = useState({ left: 0, right: 0, top: 0, bottom: 0 });
-    const content = rows.length === 0 ? <p>No colours loaded.</p> : rows.map((row, i) => {
+    const content = rows.length === 0 ? <p>No colors loaded.</p> : rows.map((row, i) => {
         const column = channel === 2 ? 0 : channel;
         const value = row[column] || "Missing value";
         return <div key={i}>
             <div className="mwet-colors-loaded-row"><span className="mwet-colors-number">{i + 1}</span>
-                <button type="button" className="mwet-colors-edit-swatch" aria-label={"Edit channel " + channel + " colour " + (i + 1)} aria-expanded={editing === i}
-                    title="Click to adjust colour" onClick={e => {
+                <button type="button" className="mwet-colors-edit-swatch" aria-label={"Edit channel " + channel + " color " + (i + 1)} aria-expanded={editing === i}
+                    title="Click to adjust color" onClick={e => {
                         const rect = e.currentTarget.getBoundingClientRect();
                         setAnchor({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
                         setEditing(editing === i ? null : i);
                     }}><Swatch channel={channel} value={value} /></button>
             </div>
-            {editing === i && <ColorPicker anchor={anchor} value={value} label={"Channel " + channel + " · Colour " + (i + 1)} onClose={() => setEditing(null)} onChange={next => {
+            {editing === i && <ColorPicker anchor={anchor} value={value} label={"Channel " + channel + " · Color " + (i + 1)} onClose={() => setEditing(null)} onChange={next => {
                 const updated = rows.map(r => [...r]); updated[i][column] = next;
                 onChange(updated.map(r => r.join(" ")).join("\n"));
             }} />}
-            {row.length !== (channel === 2 ? 1 : 2) && <span className="mwet-colors-warning">Expected {channel === 2 ? "one colour" : "two paired colours"} per line.</span>}
+            {row.length !== (channel === 2 ? 1 : 2) && <span className="mwet-colors-warning">Expected {channel === 2 ? "one color" : "two paired colors"} per line.</span>}
         </div>;
     });
     return rows.length>3
         ? <Scrollable vertical className="mwet-colors-loaded mwet-colors-loaded-scroll" trackVisibility="scrollable"><div>{content}</div></Scrollable>
         : <div className="mwet-colors-loaded mwet-colors-loaded-static">{content}</div>;
 }
-function ColorSection({ title, children, initiallyExpanded = true }: React.PropsWithChildren<{ title: string; initiallyExpanded?: boolean }>) {
-    const [expanded, setExpanded] = useState(initiallyExpanded);
+function ColorSection({ title, children, open, onToggle }: React.PropsWithChildren<{ title:string;open?:boolean;onToggle?:()=>void }>) {
+    const [localOpen, setLocalOpen] = useState(true);
+    const expanded = open ?? localOpen;
     return <section className={"mwet-colors-color-section" + (expanded ? " mwet-colors-section-expanded" : "")}>
-        <button type="button" className="mwet-colors-section-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <button type="button" className="mwet-colors-section-toggle" aria-expanded={expanded} onClick={() => onToggle ? onToggle() : setLocalOpen(!expanded)}>
             <span className={"mwet-colors-collapse-arrow" + (expanded ? " mwet-colors-expanded" : "")} aria-hidden="true" />{title}
         </button>
         {expanded && <div className="mwet-colors-section-details">{children}</div>}
     </section>;
 }
 function InfoLines({ text, className = "" }: { text?: string; className?: string }) {
-    return <div className={"mwet-colors-info " + className}>{(text || "").replace(/\bColor\b/g,"Colour").replace(/\bColors\b/g,"Colours").replace(/\bcolor\b/g,"colour").replace(/\bcolors\b/g,"colours").replace(/([.!?])\s+(?=[A-Z])/g, "$1\n").split("\n").filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}</div>;
+    return <div className={"mwet-colors-info " + className}>{(text || "").replace(/([.!?])\s+(?=[A-Z])/g, "$1\n").split("\n").filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}</div>;
+}
+function PlacementColorPanel() {
+    const raw=useValue(placementBinding);
+    const state=JSON.parse(raw||"{}");
+    if(!state.placementColor)return null;
+    const run=(action:string)=>trigger("mwPropReplacer","command",`placementColor|${action}|${state.placementColorRevision}`);
+    return <section className="mw-task-card mwet-placement-color" aria-label="Placement color variation">
+        <h3>Placement color variation</h3>
+        <div className="mwet-placement-color-selection">
+            <span className="mwet-placement-color-name" title={state.nativeElement}>{state.nativeElement}</span>
+            <span className="mw-task-caption mwet-placement-color-variation">{state.placementColorNumber===0?"Random":"Variation "+state.placementColorNumber}</span>
+        </div>
+        <div className="mwet-colors-actions">
+            <Button onSelect={()=>run("copy")}>Copy</Button>
+            <Button disabled={!state.canPastePlacementColor} onSelect={()=>run("paste")}>Paste</Button>
+            <Tooltip tooltip="Apply the copied variation to every placement of this prefab in the owning asset.">
+                <div><Button disabled={!state.canReplaceAllPlacementColors} onSelect={()=>run("batch")}>Replace all</Button></div>
+            </Tooltip>
+        </div>
+        {state.placementColorClipboard&&<div className="mw-task-caption mwet-placement-color-copied" title={state.placementColorClipboard}>{`Copied: ${state.placementColorClipboard}`}</div>}
+        {state.placementColorStatus&&<div className="mw-task-caption" role="status">{state.placementColorStatus}</div>}
+    </section>;
 }
 // Keep palette drafts when switching away from Colours or closing the tools window.
 let savedDraft: { revision?: number; pairs: string; channel2: string; append: boolean } | undefined;
-export function ColourVariationsContent() {
+export function ColourVariationsContent({asset,channels,onChannelToggle}: {asset?:string;channels?:boolean[];onChannelToggle?:(index:number)=>void} = {}) {
     const raw = useValue(stateBinding);
     const s: State = JSON.parse(raw || "{}");
     const [pairs, setPairs] = useState(savedDraft && savedDraft.revision === s.paletteRevision ? savedDraft.pairs : s.pairs || "");
@@ -96,24 +122,26 @@ export function ColourVariationsContent() {
         followed.current = s.selectionRevision;
         command("follow", { index: s.selectionRevision });
     }, [s.available, s.visible, s.changed, s.selectionRevision, hasDraft, s.blockedReason]);
-    if (!s.available) return <p>Waiting for Colour Variations…</p>;
+    if (!s.available) return <p>Waiting for Color Variations…</p>;
     const blocked = !!s.changed || !!s.blockedReason;
     const preview = s.hasColors && (s.generated || 0) > 0 ? (
         <section className="mwet-colors-combination-summary">
-            <p>{`${s.generated}\u00a0${s.generated===1?"combination":"combinations"} generated from the selected colours.`}</p>
-            <p>{`${s.total}\u00a0total ${s.total===1?"variation":"variations"} after applying.`}</p>
-            {dirty && <p className="mwet-colors-warning">Colours changed. Generate combinations again before applying.</p>}
+            <p>{`${s.generated} generated · ${s.total} total after applying`}</p>
+            {dirty && <p className="mwet-colors-warning">Colors changed. Generate combinations again before applying.</p>}
         </section>
     ) : null;
-    const footer = <div className="mwet-colors-footer">
+    const footer = s.readOnly ? null : <div className="mwet-colors-footer">
         {preview}
         <div className="mwet-colors-actions mwet-colors-footer-actions">
             <Button className="mwet-colors-apply" variant="primary" disabled={!s.canApply || dirty} onSelect={() => command("apply")}>Apply combinations</Button>
             <Button className="mwet-colors-undo" disabled={blocked || !s.canUndo} onSelect={() => command("undo")}>Undo last edit</Button>
         </div>
     </div>;
-    return <div className="mwet-colors-native-window mwet-colors-integrated">
+    return <>
+        <div className="mw-tools-context mwet-colors-context">{s.hasTarget ? asset && asset!=="No asset selected" ? asset : (s.target || s.targets?.[s.targetIndex || 0]) : "Select an object or mesh in Object Info."}</div>
+        <div className="mwet-colors-native-window mwet-colors-integrated">
         <div className="mwet-colors-window-layout">
+        {s.readOnly&&<div className="mw-task-card" role="status"><strong>READ ONLY</strong><div>Make an editable copy to change.</div></div>}
         {s.blockedReason&&<p role="status">{s.blockedReason}</p>}
         <div className="mwet-colors-toolbar">
             {s.changed && hasDraft ? <div className="mwet-colors-confirm" role="alert">
@@ -123,53 +151,58 @@ export function ColourVariationsContent() {
         </div>
         <div className="mwet-colors-body mwet-colors-fixed-controls">
             <div className="mwet-colors-body-inner">
-            {s.hasTarget&&<h3>Target mesh</h3>}
-            {s.hasTarget && <p className="mwet-colors-target-name">{s.target || s.targets?.[s.targetIndex || 0]}</p>}
             {(s.targets || []).length > 1 && <label className="mwet-colors-target-choice">Choose mesh <select aria-label="Choose target mesh" value={s.targetIndex || 0} onChange={e => { const index = Number(e.currentTarget.value); if (hasDraft) setPendingMesh(index); else command("target", { index }); }}>{s.targets!.map((t,i) => <option key={i} value={i}>{t}</option>)}</select></label>}
             {pendingMesh !== null && <div className="mwet-colors-confirm" role="alert">
                 <p>Discard uncommitted palette edits and switch mesh?</p>
                 <Button disabled={blocked} onSelect={() => { command("target", { index: pendingMesh }); setPendingMesh(null); }}>Discard edits and switch mesh</Button>
                 <Button onSelect={() => setPendingMesh(null)}>Keep editing</Button>
             </div>}
-            {!s.hasTarget && <p>Select an object or mesh in Object Info.</p>}
-            {s.hasTarget && <>
-                <h3>Copy Colour Properties</h3>
-                <p>{s.source ? "Copied from: " + s.source : ""}</p>
-                <div className="mwet-colors-actions mwet-colors-copy-actions"><Button disabled={blocked || !s.hasColors} onSelect={() => command("copy")}>Copy colour settings</Button>
-                    <Tooltip tooltip="Apply the copied Colour Properties to this mesh immediately. Reset can restore its previous settings."><div><Button disabled={blocked || !s.canPaste} onSelect={() => command("paste")}>Paste colour settings</Button></div></Tooltip>
-                    <Tooltip tooltip="Restore this mesh's colour settings from before its last paste. Later edits prevent reset."><div><Button disabled={blocked || !s.canReset} onSelect={() => command("reset")}>Reset</Button></div></Tooltip></div>
-                {!s.hasColors && <p>Paste will add Colour Properties to this mesh.</p>}
+            {s.hasTarget && <section className="mw-task-card">
+                <div className="mw-component-transfer-row mwet-colors-settings-row">
+                    <strong>Color settings</strong>
+                    <span className="mw-task-caption">{s.source ? "Copied from " + s.source : ""}</span>
+                    <Button disabled={blocked || !s.hasColors} onSelect={() => command("copy")}>Copy settings</Button>
+                    <Tooltip tooltip="Apply the copied Color Properties to this mesh immediately. Reset can restore its previous settings."><div><Button disabled={blocked || !s.canPaste} onSelect={() => command("paste")}>Paste settings</Button></div></Tooltip>
+                    <Tooltip tooltip="Restore this mesh's color settings from before its last paste. Later edits prevent reset."><div><Button disabled={blocked || !s.canReset} onSelect={() => command("reset")}>Reset</Button></div></Tooltip>
+                </div>
+            </section>}
+            {s.hasColors && <section className="mw-task-card">
+                <div className="mw-component-transfer-row"><strong>Variation group</strong><span className="mw-task-caption">{s.group}</span>
+                    {(s.groupCount || 0) > 1 && <div className="mwet-colors-actions">
+                        <Button disabled={blocked} onSelect={() => command("group", { index: ((s.groupIndex || 0) + s.groupCount! - 1) % s.groupCount! })}>Previous group</Button>
+                        <Button disabled={blocked} onSelect={() => command("group", { index: ((s.groupIndex || 0) + 1) % s.groupCount! })}>Next group</Button></div>}
+                    <Tooltip tooltip="Reloads colors from the selected asset's current variation group into the channel lists. Replaces unsaved color edits and clears generated combinations. Does not change the asset.">
+                        <div><Button className="mw-editor-secondary" disabled={blocked} onSelect={() => command("load")}>Reload colors</Button></div>
+                    </Tooltip>
+                </div>
 
-            </>}
-            {s.hasColors && <>
-                <h3>Variation group</h3><p>{s.group}</p>
-                {(s.groupCount || 0) > 1 && <div className="mwet-colors-actions">
-                    <Button disabled={blocked} onSelect={() => command("group", { index: ((s.groupIndex || 0) + s.groupCount! - 1) % s.groupCount! })}>Previous group</Button>
-                    <Button disabled={blocked} onSelect={() => command("group", { index: ((s.groupIndex || 0) + 1) % s.groupCount! })}>Next group</Button></div>}
-                <Tooltip tooltip="Reloads colours from the selected asset's current variation group into the channel lists. Replaces unsaved colour edits and clears generated combinations. Does not change the asset.">
-                    <div><Button className="mwet-colors-wide" disabled={blocked} onSelect={() => command("load")}>Reload colours from asset</Button></div>
-                </Tooltip>
-                <InfoLines text="Channels 0 and 1 stay paired by row. Channel 2 combines with every pair. Click a swatch to adjust its colour." />
-                <div className="mwet-colors-channel-sections">{[0, 1, 2].map(channel => <ColorSection key={channel} title={"Channel " + channel}>
+                <div className="mwet-colors-channel-sections">{[0, 1, 2].map(channel => <ColorSection key={channel} title={"Channel " + channel} open={channels?.[channel]} onToggle={onChannelToggle && (()=>onChannelToggle(channel))}>
                     <LoadedColors channel={channel} text={channel === 2 ? channel2 : pairs} onChange={value => channel === 2 ? editDraft(pairs, value, append) : editDraft(value, channel2, append)} />
                 </ColorSection>)}</div>
-                <Button variant="primary" className="mwet-colors-wide mwet-colors-preview-button" disabled={blocked} onSelect={() => command("preview", { pairs, channel2, append })}>Generate combinations</Button>
-                <div className="mwet-colors-group-mode" role="radiogroup" aria-label="Group mode">
-                    <span className="mwet-colors-group-mode-label">Group mode</span>
-                    <div className="mwet-colors-group-mode-options">
-                        <RadioOption label="Replace group" checked={!append} onSelect={() => editDraft(pairs, channel2, false)} />
-                        <RadioOption label="Append to group" checked={append} onSelect={() => editDraft(pairs, channel2, true)} />
+                <div className="mw-component-transfer-row mwet-colors-generate-row">
+                    <div className="mwet-colors-group-mode-options" role="group" aria-label="Group mode">
+                        {[["Replace",false],["Append",true]].map(([label,mode])=>{
+                            const checked=append===mode;
+                            return <Button key={String(label)} className="mw-component-field-option mwet-colors-mode-option"
+                                role="checkbox" aria-checked={checked} onSelect={()=>editDraft(pairs, channel2, Boolean(mode))}>
+                                <span className="mw-component-field-check" aria-hidden="true">{checked?"✓":""}</span>
+                                {label}
+                            </Button>;
+                        })}
                     </div>
+                    <Button variant="primary" className="mwet-colors-preview-button" disabled={blocked} onSelect={() => command("preview", { pairs, channel2, append })}>Generate combinations</Button>
                 </div>
                 <InfoLines className="mwet-colors-status" text={s.status} />
                 {dirty && <InfoLines className="mwet-colors-status" text="Palette changed. Generate combinations before applying." />}
-                {s.readOnly && <InfoLines className="mwet-colors-status" text="This asset is read-only. Make an editable copy to apply changes." />}
-            </>}
+                {footer}
+            </section>}
             {s.hasTarget&&!s.hasColors && <InfoLines className="mwet-colors-status" text={s.status} />}
             </div>
         </div>
         </div>
-        {s.hasTarget&&footer}</div>;
+        {s.hasTarget&&!s.hasColors&&s.canUndo&&footer}
+        <PlacementColorPanel/>
+        </div></>;
 }
 
 

@@ -19,7 +19,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 // Align only a detached expectation, leaving original snapshots intact.
                 var copy=anchor.DetachedCopy();copy.Local=AreaCompanionEffect.DetachedLocal(target.Local);return copy;
             }).ToArray();
-            entry.Network=new AreaCompanionNetwork{Owner=entry.Network.Owner,Items=entry.Network.Items,RootNets=entry.Network.RootNets,RootLanes=entry.Network.RootLanes,Anchors=anchors};
+            entry.Network=new AreaCompanionNetwork{Owner=entry.Network.Owner,Items=entry.Network.Items,RootNets=entry.Network.RootNets,RootLanes=entry.Network.RootLanes,ConnectedRoad=entry.Network.ConnectedRoad,Anchors=anchors};
         }
     }
 }

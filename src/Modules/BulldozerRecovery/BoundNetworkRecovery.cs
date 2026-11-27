@@ -158,8 +158,13 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(field.Owner is ObjectSubObjects&&field.Field.Name=="m_SubObjects")return BoundDescriptorIndex.NativeRows(
                 (ObjectSubObjectInfo[])field.Data.Materialize(),(ObjectSubObjectInfo[])field.Field.GetValue(field.Owner),
                 entry.Props.Select(g=>g[0].Prefab).ToArray(),entry.Props.Select(g=>g[0].Local).ToArray(),entry.Props.Select(g=>g[0].Data.Transform).ToArray(),entry.Transform);
-            if(field.Owner is ObjectSubAreas&&field.Field.Name=="m_SubAreas")return NetworkDescriptorPolicy.Set((ObjectSubAreaInfo[])field.Data.Materialize(),(ObjectSubAreaInfo[])field.Field.GetValue(field.Owner),
-                (a,b)=>AreaRemovalPolicy.ValidRow(a)&&AreaRemovalPolicy.ValidRow(b)&&ReferenceEquals(a.m_AreaPrefab,b.m_AreaPrefab));
+            if(field.Owner is ObjectSubAreas&&field.Field.Name==nameof(ObjectSubAreas.m_SubAreas)){
+                var current=(ObjectSubAreaInfo[])field.Field.GetValue(field.Owner);
+                return field.Data.Matches(current) ||
+                    AreaRemovalPolicy.RetainedReferencesMatch((ObjectSubAreaInfo[])field.Data.Materialize(),current)&&
+                    AreaMovePolicy.Sources(current,entry.Areas.Select(area=>area.Prefab as AreaPrefab).ToArray(),
+                        entry.Areas.Select(area=>area.Local).ToArray());
+            }
             return AreaAncillaryMatches(field);
         }
         private bool NetworkSettled(AreaCompanionNetwork graph) {

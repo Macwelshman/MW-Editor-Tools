@@ -10,13 +10,13 @@ namespace MW.EditorTools.Modules.PropReplacer {
  public sealed partial class PropReplacerSystem {
   // Run the verified native release routines with a private queue. Never transplant
   // a live allocation into another material batch or edit its allocator metadata.
-  private void ReleaseAreaRender(SurfacePlan plan) {
+  private void ReleaseAreaRender(SurfacePlan plan,PrefabBase root) {
    if(!plan.Rendered)return;
    VerifyAreaRenderApi();
    var manager=World.GetExistingSystemManaged<AreaBatchSystem>();
    if(manager==null)throw new NotSupportedException("Area renderer is unavailable.");
    var type=typeof(AreaBatchSystem);
-   VerifySurfaceApi(World.GetExistingSystemManaged<PrefabSystem>(),context.Asset);
+   VerifySurfaceApi(World.GetExistingSystemManaged<PrefabSystem>(),root);
    const BindingFlags flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
    var releaseType=type.GetNestedType("CullingActionJob",BindingFlags.Public|BindingFlags.NonPublic);
    var allocationType=type.GetNestedType("BatchAllocationJob",BindingFlags.Public|BindingFlags.NonPublic);

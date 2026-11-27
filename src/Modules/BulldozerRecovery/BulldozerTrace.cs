@@ -225,7 +225,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
             var changed=a.before.Values.Where(pair=>!after.Values.ContainsKey(pair.Key)||!pair.Value.Matches(after.Values[pair.Key].Materialize())).Select(pair=>pair.Key).ToArray();
             var removed=a.before.Names.Except(after.Names).ToArray();
             bool shapeValid=a.areaCapture?a.AreaRemovalMatches(a.before,after,a.session.Asset):a.lastArmed?LastRemoval(a.before,after,a.session.Asset):a.before.Shape(a.session.Asset)&&a.before.Active.SequenceEqual(after.Active)&&a.before.Objects==after.Objects+1&&after.Objects>=1;
-            if(a.nestedArmed)Mod.Log.Info("Nested removal shape="+shapeValid+" identities="+a.before.Shape(a.session.Asset)+" active="+a.before.Active.SequenceEqual(after.Active)+" beforeObjects="+a.before.Objects+" afterObjects="+after.Objects+" weight="+(a.before.Weight+after.Weight));if(!shapeValid || (a.nestedArmed&&!a.NestedRemovalMatches(a.before,after)) || a.before.Weight+after.Weight>500000 || (!a.areaCapture&&a.before.Fields.Where(v=>v.Owner is ObjectSubAreas).Any(v=>!v.Data.Matches(v.Field.GetValue(v.Owner))))) {
+            if(a.nestedArmed)Mod.Log.Info("Nested removal shape="+shapeValid+" identities="+a.before.Shape(a.session.Asset)+" active="+a.before.Active.SequenceEqual(after.Active)+" beforeObjects="+a.before.Objects+" afterObjects="+after.Objects+" weight="+(a.before.Weight+after.Weight));if(!shapeValid || (a.nestedArmed&&!a.NestedRemovalMatches(a.before,after)) || a.before.Weight+after.Weight>500000 || (!a.areaCapture&&a.before.Fields.Where(v=>v.Owner is ObjectSubAreas).Any(v=>!v.Data.Matches(v.Field.GetValue(v.Owner))&&!a.IsRetainedAreaRewrite(v)))) {
                 bool nested=a.nestedArmed; a.Invalidate();a.Status=nested?"Undo unavailable: CS2 also changed other asset data during this deletion. Restart without saving; the test did not pass.":"Bulldozer change is outside supported single-object scope; history cleared.";Mod.Log.Info(a.Status);return;
             }
             a.session.Synchronize(a.TargetRoot);
@@ -244,7 +244,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
             if(a.restoring!=null){if(!a.restoreSourceMatched){a.FailRecovery("Native restoration source did not match. Restart CS2 without saving the disposable test.");return;}a.dispatched=true;a.Status="Waiting for Undo/Redo instance regeneration…";return;}
             if(a.areaCapture&&!a.AreaCaptureReady())return;
             if(!a.areaCapture&&a.boundBefore!=null&&!a.BoundCaptureReady())return;
-            if(a.areaCapture||a.boundBefore!=null)NormalizedAreaFields.Apply(a.before.Values,a.after.Values,(key,value)=>{a.before.Values[key]=value;foreach(var field in a.before.Fields.Where(f=>f.Owner.GetType().Name+"."+f.Field.Name==key))field.Data=value;});
+            if(a.areaCapture||a.boundBefore!=null)NormalizedAreaFields.Apply(a.before.Values,a.after.Values,(key,value)=>{a.before.Values[key]=value;foreach(var field in a.before.Fields.Where(f=>f.Owner.GetType().Name+"."+f.Field.Name==key))field.Data=value;},retainAreas:!a.areaCapture&&a.boundBefore!=null);
             if(a.sourceMatched && a.after!=null && a.session.Matches(a.TargetRoot) && a.after.Matches(a.session.Asset) && (a.areaCapture?a.AreasMatch(a.afterAreas,a.observedOwner):a.GraphMatches(a.afterGraph,a.observedOwner))) {
                 var prepared=a.before.Prepare();
                 if(!a.before.Fields.Select((v,i)=>v.Data.Matches(prepared[i])).All(v=>v))throw new InvalidOperationException("Before-image round trip failed.");

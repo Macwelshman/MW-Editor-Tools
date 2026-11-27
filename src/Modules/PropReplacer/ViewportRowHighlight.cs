@@ -15,19 +15,8 @@ using MW.EditorTools.Modules.ComponentManager.GameIntegration;
 
 namespace MW.EditorTools.Modules.PropReplacer {
  public sealed partial class PropReplacerSystem {
-  private void PublishViewportRowHighlight(State state) {
-   var tool=World.GetExistingSystemManaged<EditorTargetingTool>();
-   if(tool==null||context?.Available!=true||!ReferenceEquals(World.GetExistingSystemManaged<ToolSystem>()?.activeTool,tool))return;
-   tool.GetOutlineTargets(out _,out var id);if(id==Entity.Null)return;
+  private void PublishViewportRowHighlight(State state,Entity id,Row row) {
    try {
-    var em=World.EntityManager;
-    var registry=World.GetExistingSystemManaged<PrefabSystem>();
-    var containerId=em.HasComponent<EditorContainer>(id)?em.GetComponentData<EditorContainer>(id).m_Prefab:Entity.Null;
-    var container=containerId!=Entity.Null&&em.Exists(containerId)?registry.GetPrefab<PrefabBase>(containerId):null;
-    // Match clipboard source classification, not the display/filter category:
-    // a network or lane can also carry marker/editor-container components.
-    var type=ViewportRowType.Resolve(container is EffectPrefab,container is NetLanePrefab,em.HasComponent<Game.Areas.Area>(id),em.HasComponent<Game.Net.Edge>(id)||em.HasComponent<Game.Net.Node>(id),em.HasComponent<Game.Net.Lane>(id));
-    var row=ResolveViewportRow(id,type,true);
     // Native Object Info must be showing this exact owning asset. Never mark a
     // same-named row in another asset or an unrelated nested instance list.
     if(!ReferenceEquals(context.Asset,row.Root))return;
@@ -39,6 +28,15 @@ namespace MW.EditorTools.Modules.PropReplacer {
     FindViewportList(((IEditorPanel)context.Inspector).children,"editorPanel",row,matches,0);
     if(matches.Count==1){state.highlightList=matches[0].Item1;state.highlightIndex=matches[0].Item2;state.highlightPage=matches[0].Item3;}
    }catch(Exception) {state.highlightStatus="The viewport selection has no unique component-list row available.";}
+  }
+
+  private Type ReadViewportRowType(Entity id) {
+   var em=World.EntityManager;
+   var registry=World.GetExistingSystemManaged<PrefabSystem>();
+   var containerId=em.HasComponent<EditorContainer>(id)?em.GetComponentData<EditorContainer>(id).m_Prefab:Entity.Null;
+   var container=containerId!=Entity.Null&&em.Exists(containerId)?registry.GetPrefab<PrefabBase>(containerId):null;
+   return ViewportRowType.Resolve(container is EffectPrefab,container is NetLanePrefab,em.HasComponent<Game.Areas.Area>(id),
+       em.HasComponent<Game.Net.Edge>(id)||em.HasComponent<Game.Net.Node>(id),em.HasComponent<Game.Net.Lane>(id));
   }
 
   private static void FindViewportList(IList<IWidget> widgets,string parent,Row row,List<Tuple<string,int,int>> matches,int depth) {

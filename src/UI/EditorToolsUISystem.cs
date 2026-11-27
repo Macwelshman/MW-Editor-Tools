@@ -2,7 +2,10 @@ using System;
 using Colossal.UI.Binding;
 using Game;
 using Game.UI;
+using Game.Tools;
 using MW.EditorTools.Modules.DeletionProtection;
+using MW.EditorTools.Modules.Probability;
+using MW.EditorTools.Modules.AssetOverview;
 using MW.EditorTools.Services;
 using MW.EditorTools.Settings;
 using UnityEngine;
@@ -22,6 +25,9 @@ namespace MW.EditorTools.UI
         private bool frontendReported;
         private bool? lastAvailable;
         private int positionRevision;
+        private ProbabilityCleanup probability;
+        private bool probabilityVisible, overviewVisible;
+        private AssetOverview overview;
         private readonly BrowserCategoryShortcuts browserShortcuts=new BrowserCategoryShortcuts();
         [Serializable] public sealed class State {
             public bool available, visible, canUndo, canRedo, protectedComponents, installedRecovery, canArmBulldozerTest, canArmMainTest, nestedHistoryEnabled, mainHistoryEnabled;
@@ -29,6 +35,8 @@ namespace MW.EditorTools.UI
             public int undo, redo;
             public int positionRevision;
             public string[] recent;
+            [Newtonsoft.Json.JsonProperty] internal ProbabilityCleanup.State probability;
+            [Newtonsoft.Json.JsonProperty] internal AssetOverview.State overview;
             public MW.EditorTools.Modules.Targeting.TargetingState targeting;
         }
         [Serializable] public sealed class Change { public string name, value; }
@@ -50,23 +58,28 @@ namespace MW.EditorTools.UI
             Mod.Log.Info("MW Editor Tools: shared UI bindings created.");
         }
         internal void Initialize(EditorToolsSettings settings, EditorContextService selection, ListRecovery history, ComponentConfirmation protection) {
-            options = settings; context = selection; recovery = history; confirmation = protection; Enabled = true;
+            options = settings; context = selection; recovery = history; confirmation = protection; probability = new ProbabilityCleanup(World); overview = new AssetOverview(World); Enabled = true;
         }
-        internal void Release() { browserShortcuts.Cancel(); Enabled = false; options = null; recovery = null; context = null; confirmation = null; }
+        internal void Release() { browserShortcuts.Cancel(); Enabled = false; options = null; recovery = null; context = null; confirmation = null; probability = null; probabilityVisible = false; overview = null; overviewVisible = false; }
         internal void ResetWindowPosition() {
             if (options == null) return;
             options.windowX = .4f; options.windowY = .18f; options.Save(); positionRevision++; Publish();
         }
         private void Command(string command) {
             if (options == null || !context.EditorAvailable) return;
-            if(command!=null&&command.StartsWith("target",StringComparison.Ordinal)) {
-                World.GetExistingSystemManaged<MW.EditorTools.Modules.Targeting.EditorTargetingTool>()?.Command(command);
-                Publish();return;
-            }
             if (command == "open" || command == "close") Mod.Log.Info("MW Editor Tools: window command " + command);
             switch(command) {
                 case "open": visible = true; break;
-                case "close": visible = false; break;
+                case "close": visible = false; probabilityVisible = false; overviewVisible = false; overview.Reset(); break;
+                case "overviewOpen": overviewVisible = true; break;
+                case "overviewClose": overviewVisible = false; overview.Reset(); break;
+                case "probabilityOpen": probabilityVisible = true; break;
+                case "probabilityClose": probabilityVisible = false; break;
+                case string request when request.StartsWith("probabilityApply|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityRestore|", StringComparison.Ordinal):
+                    if (visible && probabilityVisible)
+                        probability.Execute(context.Asset, ProbabilityReady, context.Inspector, request);
+                    break;
                 case "armMainTest": recovery?.ArmMainTest(); break;
                 case "startNestedRecoveryTest": recovery?.StartNestedRecoveryTest(); break;
                 case "startNestedBatchTest": recovery?.StartNestedRecoveryTest(2); break;
@@ -156,6 +169,10 @@ namespace MW.EditorTools.UI
         private bool BrowserDispatchAllowed()=>options?.browserShortcuts==true && context?.EditorAvailable==true && !context.DialogBusy && !typing &&
             UnityEngine.Time.realtimeSinceStartup-heartbeat<=.75f && Application.isFocused && recovery?.OperationBusy!=true &&
             World.GetExistingSystemManaged<MW.EditorTools.Modules.MultiSave.MultiSaveSystem>()?.IsBusy!=true;
+        private bool ProbabilityReady => context.Available && !context.DialogBusy &&
+            recovery?.OperationBusy != true &&
+            World.GetExistingSystemManaged<MW.EditorTools.Modules.MultiSave.MultiSaveSystem>()?.IsBusy != true &&
+            World.GetExistingSystemManaged<ToolSystem>()?.activeTool is DefaultToolSystem;
         private void Publish() {
             var available = context.EditorAvailable;
             if (lastAvailable != available) {
@@ -170,6 +187,8 @@ namespace MW.EditorTools.UI
                 canUndo = context.EditorAvailable && recovery != null && recovery.CanUndo, canRedo = context.EditorAvailable && recovery != null && recovery.CanRedo,
                 protectedComponents = confirmation != null && confirmation.ProtectionInstalled, installedRecovery = recovery != null && recovery.RecoveryInstalled,
                 recent = recovery != null ? recovery.Recent : new string[0], positionRevision = positionRevision,
+                overview=visible && overviewVisible && available ? overview.Read(context.Asset, context.Inspector) : null,
+                probability=visible && probabilityVisible && available ? probability.Read(context.Asset, ProbabilityReady) : null,
                 targeting=World.GetExistingSystemManaged<MW.EditorTools.Modules.Targeting.EditorTargetingTool>()?.GetState()
             };
             var serializedState = Newtonsoft.Json.JsonConvert.SerializeObject(state);

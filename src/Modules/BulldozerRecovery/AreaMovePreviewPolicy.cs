@@ -8,7 +8,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(outputs.Count(t=>t.m_Original==target)!=1)return false;
             if(outputs.Select(t=>t.m_Original).Distinct().Count()!=outputs.Length)return false;
             return outputs.All(t=>t.m_Original==target
-                ? (t.m_Flags&TempFlags.Delete)==0
+                ? (t.m_Flags&(TempFlags.Delete|TempFlags.Replace))==0
                 : t.m_Original!=Entity.Null&&t.m_Flags==0&&retained!=null&&retained.Contains(t.m_Original));
         }
     }

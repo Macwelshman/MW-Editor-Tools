@@ -11,12 +11,14 @@ using Unity.Mathematics;
 namespace MW.EditorTools.Modules.PropReplacer {
  public sealed partial class PropReplacerSystem {
   private bool surfaceFailed;
+  internal Action<Entity[]> QueueAreaOverlayRefresh;
   private string surfaceUndoReason="";
   private bool SurfaceUndoBlocked(string reason){if(surfaceUndoReason!=reason){surfaceUndoReason=reason;MW.EditorTools.Mod.Log.Info("Surface replacement Undo blocked: "+reason);}return false;}
 
   private sealed class SurfacePlan {
    internal Entity Root, From, To;
    internal bool Rendered, FromNavigation, ToNavigation, FromHangaround, ToHangaround, ToNeedsLanes;
+   internal bool FromClear, ToClear;
    internal bool[] TargetLaneShape;
    internal int[] Indices;
    internal Entity[] Live;
@@ -59,14 +61,16 @@ namespace MW.EditorTools.Modules.PropReplacer {
    if(!em.HasComponent<AreaData>(oldId)||!em.HasComponent<AreaData>(newId)||!em.HasComponent<AreaGeometryData>(oldId)||!em.HasComponent<AreaGeometryData>(newId))throw new NotSupportedException("Surface prefab data is incomplete.");
    if(rendered&&(!em.HasComponent<RenderedAreaData>(oldId)||!em.HasComponent<RenderedAreaData>(newId)))throw new NotSupportedException("Surface rendering data is incomplete.");
    if(rendered&&(em.GetComponentData<RenderedAreaData>(newId).m_BatchIndex<0||em.GetComponentData<RenderedAreaData>(oldId).m_BatchIndex<0))throw new InvalidOperationException("Wait for surface materials to finish loading before replacing.");
-   bool fromNavigation,toNavigation,fromHangaround,toHangaround,fromNeedsLanes,toNeedsLanes;
+   bool fromNavigation,toNavigation,fromHangaround,toHangaround,fromNeedsLanes,toNeedsLanes,fromClear,toClear;
    using(var a=em.GetComponentData<AreaData>(oldId).m_Archetype.GetComponentTypes(Allocator.Temp))
    using(var b=em.GetComponentData<AreaData>(newId).m_Archetype.GetComponentTypes(Allocator.Temp)) {
     var beforeTypes=a.Select(t=>t.TypeIndex).ToArray();var afterTypes=b.Select(t=>t.TypeIndex).ToArray();
     var navigation=ComponentType.ReadOnly<Game.Areas.Navigation>().TypeIndex;var hangaround=ComponentType.ReadOnly<Game.Areas.HangaroundLocation>().TypeIndex;var lanes=ComponentType.ReadOnly<Game.Net.SubLane>().TypeIndex;
-    var allowed=surface?new[]{navigation}.Take(0):new[]{navigation,hangaround,lanes};
+    var clear=ComponentType.ReadOnly<Game.Areas.Clear>().TypeIndex;
+    var allowed=surface?new[]{navigation}.Take(0):new[]{navigation,hangaround,lanes,clear};
     if(beforeTypes.Except(afterTypes).Concat(afterTypes.Except(beforeTypes)).Except(allowed).Any())throw new NotSupportedException("Area native layouts differ beyond supported navigation/activity markers; replacement refused.");
     fromNavigation=beforeTypes.Contains(navigation);toNavigation=afterTypes.Contains(navigation);fromHangaround=beforeTypes.Contains(hangaround);toHangaround=afterTypes.Contains(hangaround);fromNeedsLanes=beforeTypes.Contains(lanes);toNeedsLanes=afterTypes.Contains(lanes);
+    fromClear=beforeTypes.Contains(clear);toClear=afterTypes.Contains(clear);
    }
    var oldGeometry=em.GetComponentData<AreaGeometryData>(oldId);var newGeometry=em.GetComponentData<AreaGeometryData>(newId);
    if(oldGeometry.m_Type!=newGeometry.m_Type||oldGeometry.m_Flags!=newGeometry.m_Flags)throw new NotSupportedException("Surface geometry behavior differs; replacement refused.");
@@ -99,7 +103,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
      if(!em.HasComponent<PrefabRef>(id)||em.GetComponentData<PrefabRef>(id).m_Prefab!=oldId)continue;
      if(rendered&&!em.HasComponent<Game.Areas.Batch>(id))throw new NotSupportedException("Live surface rendering batch is unavailable.");
      if(!em.HasComponent<Game.Common.Owner>(id)||em.GetComponentData<Game.Common.Owner>(id).m_Owner!=owner||!(surface?em.HasComponent<Game.Areas.Surface>(id):em.HasComponent<Game.Areas.Space>(id))||!em.HasBuffer<Game.Areas.Node>(id)||!em.HasBuffer<LocalNodeCache>(id)||!em.HasBuffer<Game.Areas.Triangle>(id)||em.GetBuffer<Game.Areas.Triangle>(id,true).Length==0)throw new NotSupportedException("Live surface geometry or ownership is incomplete.");
-     if(em.HasComponent<Game.Areas.Navigation>(id)!=fromNavigation||em.HasComponent<Game.Areas.HangaroundLocation>(id)!=fromHangaround)throw new InvalidOperationException("Area behaviour markers differ from the source prefab.");
+     if(em.HasComponent<Game.Areas.Navigation>(id)!=fromNavigation||em.HasComponent<Game.Areas.HangaroundLocation>(id)!=fromHangaround||em.HasComponent<Game.Areas.Clear>(id)!=fromClear)throw new InvalidOperationException("Area behaviour markers differ from the source prefab.");
      if(fromNeedsLanes&&!em.HasBuffer<Game.Net.SubLane>(id))throw new InvalidOperationException("The source area companion lane buffer is unavailable.");
      var flags=em.GetComponentData<Game.Areas.Area>(id).m_Flags;
      if((flags&Game.Areas.AreaFlags.Complete)==0||(flags&(Game.Areas.AreaFlags.Slave|Game.Areas.AreaFlags.NoTriangles))!=0)throw new NotSupportedException("Surface must have a complete independent boundary.");
@@ -127,7 +131,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
    }
    if(owners==0||live.Count>4096||live.Distinct().Count()!=live.Count)throw new InvalidOperationException("Surface replacement requires uniquely owned live destinations.");
    var ordered=Enumerable.Range(0,live.Count).OrderBy(i=>live[i].Index).ToArray();
-   return new SurfacePlan{FromNavigation=fromNavigation,ToNavigation=toNavigation,FromHangaround=fromHangaround,ToHangaround=toHangaround,ToNeedsLanes=toNeedsLanes,Rendered=rendered,Root=root,From=oldId,To=newId,Indices=indices,Live=ordered.Select(i=>live[i]).ToArray(),Witnesses=ordered.Select(i=>witnesses[i]).ToArray()};
+   return new SurfacePlan{FromNavigation=fromNavigation,ToNavigation=toNavigation,FromHangaround=fromHangaround,ToHangaround=toHangaround,FromClear=fromClear,ToClear=toClear,ToNeedsLanes=toNeedsLanes,Rendered=rendered,Root=root,From=oldId,To=newId,Indices=indices,Live=ordered.Select(i=>live[i]).ToArray(),Witnesses=ordered.Select(i=>witnesses[i]).ToArray()};
   }
   private void WriteSurfaceReferences(SurfacePlan plan,bool forward) {
    var em=World.EntityManager;var prefab=forward?plan.To:plan.From;
@@ -138,6 +142,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
     var id=plan.Live[n];
     SetAreaMarker<Game.Areas.Navigation>(id,forward?plan.ToNavigation:plan.FromNavigation);
     SetAreaMarker<Game.Areas.HangaroundLocation>(id,forward?plan.ToHangaround:plan.FromHangaround);
+    SetAreaMarker<Game.Areas.Clear>(id,forward?plan.ToClear:plan.FromClear);
     bool needsLanes=forward?(plan.TargetLaneShape==null?plan.ToNeedsLanes||plan.Witnesses[n].HadLanes:plan.TargetLaneShape[n]):plan.Witnesses[n].HadLanes;
     if(needsLanes&&!em.HasBuffer<Game.Net.SubLane>(id))em.AddBuffer<Game.Net.SubLane>(id);
     else if(!needsLanes&&em.HasBuffer<Game.Net.SubLane>(id)) {
@@ -154,7 +159,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
   }
   private void ApplySurfaceReplacement(Row row,SurfacePlan plan,PrefabSnapshot desired,PrefabSnapshot rollback,bool begin=false) {
    bool dirty=row.Root.isDirty;
-   ReleaseAreaRender(plan);
+   ReleaseAreaRender(plan,row.Root);
    try {
     if(begin)BeforeWrite?.Invoke();
     row.ListField.SetValue(row.Owner,desired.Materialize());WriteSurfaceReferences(plan,true);
@@ -162,7 +167,10 @@ namespace MW.EditorTools.Modules.PropReplacer {
     // The old compiled source already equals the new editable source. Native
     // CompareAreas sees no area-list change and does not destroy/recreate areas.
     row.Root.isDirty=true;Refresh(row.Root);
-    if(!plan.Rendered)foreach(var id in plan.Live)if(!World.EntityManager.HasComponent<Game.Common.Updated>(id))World.EntityManager.AddComponent<Game.Common.Updated>(id);
+    if(!plan.Rendered){
+     foreach(var id in plan.Live)if(!World.EntityManager.HasComponent<Game.Common.Updated>(id))World.EntityManager.AddComponent<Game.Common.Updated>(id);
+     QueueAreaOverlayRefresh?.Invoke(plan.Live);
+    }
     row.List=row.ListField.GetValue(row.Owner) as System.Collections.IList;selectedValue=null;pendingViewportClipboard=null;
     if(plan.Rendered)QueueSurfaceRender(plan);
    }catch(Exception error) {
@@ -170,6 +178,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
      row.ListField.SetValue(row.Owner,rollback.Materialize());WriteSurfaceReferences(plan,false);row.Root.isDirty=dirty;
      row.List=row.ListField.GetValue(row.Owner) as System.Collections.IList;Refresh(row.Root);
      if(plan.Rendered&&!surfaceFailed)QueueSurfaceRender(new SurfacePlan{Rendered=true,Root=plan.Root,From=plan.To,To=plan.From,Indices=plan.Indices,Live=plan.Live,Witnesses=plan.Witnesses});
+     if(!plan.Rendered)QueueAreaOverlayRefresh?.Invoke(plan.Live);
     }catch(Exception failure) {
      surfaceFailed=true;MW.EditorTools.Mod.Log.Error(failure,"Surface reference rollback failed; reload without saving.");
      throw new InvalidOperationException("Surface rollback could not complete. Reload without saving before further replacements.",error);

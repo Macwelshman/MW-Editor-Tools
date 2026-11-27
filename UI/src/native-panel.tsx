@@ -6,10 +6,11 @@ type Position = { x: number; y: number };
 type WindowProps = Omit<PanelProps, "draggable"> & {
     initialPosition?: Position;
     onPositionChange?: (position: Position) => void;
+    onTitleClose?: () => void;
 };
 
 // Native panel/focus/drag handle, with a single pixel-coordinate owner.
-export function NativePanel({ header, children, initialPosition, onPositionChange, ...props }: WindowProps) {
+export function NativePanel({ header, children, initialPosition, onPositionChange, onTitleClose, ...props }: WindowProps) {
     const panelRef = useRef<HTMLDivElement>(null);
     const opening = useRef(initialPosition ?? { x: .5, y: .5 });
     const current = useRef<Position | null>(null);
@@ -63,14 +64,14 @@ export function NativePanel({ header, children, initialPosition, onPositionChang
     const Panel = getModule("game-ui/common/panel/panel.tsx", "Panel") as React.ComponentType<PanelProps & React.RefAttributes<HTMLDivElement>>;
     const DragHandle = getModule("game-ui/common/input/drag-handle.tsx", "DragHandle") as
         React.ComponentType<React.PropsWithChildren<{ onDrag: typeof drag }>>;
-    const TitleBar = getModule("game-ui/common/panel/panel-title-bar.tsx", "PanelTitleBar") as React.ComponentType<React.PropsWithChildren<{}>>;
+    const TitleBar = getModule("game-ui/common/panel/panel-title-bar.tsx", "PanelTitleBar") as React.ComponentType<React.PropsWithChildren<{onCloseOverride?: () => void}>>;
     const ContentNavigation = getModule("game-ui/common/focus/auto-navigation-scope.tsx", "AutoNavigationScope") as
         React.ComponentType<React.PropsWithChildren<{ focusKey: string }>>;
     const editorTheme = getModule("game-ui/editor/themes/editor-panel.module.scss", "classes");
     return <div style={{ position:"fixed",left:0,top:0,width:"100%",height:"100%",zIndex:100,pointerEvents:"none" }}>
         <Panel {...props} ref={panelRef} transition={null} style={{...props.style,position:"absolute",left:position?.x ?? 0,top:position?.y ?? 0,
             visibility:position ? "visible" : "hidden",pointerEvents:position ? "auto" : "none"}}
-            theme={editorTheme} header={<DragHandle onDrag={drag}><TitleBar><ContentNavigation focusKey="mwEditorTools.header">{header}</ContentNavigation></TitleBar></DragHandle>}>
+            theme={editorTheme} header={<DragHandle onDrag={drag}><TitleBar onCloseOverride={onTitleClose}><ContentNavigation focusKey="mwEditorTools.header">{header}</ContentNavigation></TitleBar></DragHandle>}>
             <ContentNavigation focusKey="mwEditorTools.content">{children}</ContentNavigation>
         </Panel>
     </div>;

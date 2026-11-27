@@ -32,8 +32,6 @@ export const registerComponentHeadings:ModRegistrar = registry => {
         if(marked)props={...props,className:[props.className,"mw-viewport-selected-component"].filter(Boolean).join(" ")};
         let state:State = {};
         try { state = JSON.parse(raw || "{}"); } catch { /* Leave the native heading untouched. */ }
-        if (props.sectionId === "editorPanel.mwRecovery")
-            return <Original {...props} title={<span style={{textTransform:"none"}}>{props.title}</span>}/>;
         const row = headingSelection(state, props.sectionId);
         if (!row) return <Original {...props}/>;
         const selected = state.selectedIndices || [];

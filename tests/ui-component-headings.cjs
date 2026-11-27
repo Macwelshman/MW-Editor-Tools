@@ -7,10 +7,13 @@ const props={sectionId:'editorPanel.scroll.Effects',title:'Effects',onDelete:()=
 let rendered=wrap(props);assert.equal(rendered.props.onDelete,props.onDelete);assert.equal(rendered.props.onExpandedChange,props.onExpandedChange);assert.equal(rendered.props.active,false);
 const event=()=>({stopped:false,prevented:false,stopPropagation(){this.stopped=true},preventDefault(){this.prevented=true}});
 let check=rendered.props.title.props.children[0].props.children,e=event();assert.equal(check.props.children.type,'native-checkbox');assert.equal(check.props.children.props.focusKey,'native-focus-disabled','embedded Toggle must not register under leaf heading button');assert.equal(check.props.children.props.theme.toggle,'small-native-toggle');check.props.onClick(e);assert(e.stopped);check.props.children.props.onChange(true);assert.equal(sent.pop(),'select|asset-7|4');
-state.selectedIndices=[2,4];rendered=wrap(props);check=rendered.props.title.props.children[0].props.children;assert(check.props['aria-checked']);assert.equal(rendered.props.className,undefined);assert.equal(rendered.props.title.props.children.length,2);assert(rendered.props.title.props.children[0].props.tooltip.includes('deselect'));check.props.children.props.onChange(false);assert.equal(sent.pop(),'select|asset-7|2');
+state.selectedIndices=[2,4];rendered=wrap(props);check=rendered.props.title.props.children[0].props.children;assert(check.props['aria-checked']);assert.equal(rendered.props.className,undefined);assert(!rendered.props.title.props.children[2]);assert(rendered.props.title.props.children[0].props.tooltip.includes('deselect'));check.props.children.props.onChange(false);assert.equal(sent.pop(),'select|asset-7|2');
 e=event();e.key='Enter';check.props.onKeyDown(e);assert(e.stopped&&e.prevented);assert.equal(sent.pop(),'select|asset-7|2');
 assert(!out.headingSelection({...state,components:[...state.components,...state.components]},props.sectionId));assert(!out.headingSelection({...state,hasAsset:false},props.sectionId));assert(!out.headingSelection(state,'other'));assert(!out.headingSelection({...state,selectionToken:''},props.sectionId));
-const undo=wrap({...props,sectionId:'editorPanel.mwRecovery',title:'MW Undo'});assert.equal(undo.props.title.props.style.textTransform,'none');assert.equal(undo.props.title.props.children,'MW Undo');
+state.components.push({index:2,valid:true,sectionId:'editorPanel.scroll.Other'});
+state.selectedIndices=[4];
+assert(!wrap(props).props.title.props.children[2],'component headings omit bulk actions');
+assert(!wrap({...props,sectionId:'editorPanel.scroll.Other'}).props.title.props.children[2]);
 state.components=[];assert.equal(wrap(props).props.title,'Effects');
 highlight={highlightComponent:props.sectionId,highlightKey:'entity-12'};
 const untouched=state.selectedIndices,closedProps={...props,expanded:false,onExpandedChange:v=>expands.push(['native',v])};

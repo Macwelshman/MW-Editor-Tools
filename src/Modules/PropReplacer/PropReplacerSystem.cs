@@ -18,27 +18,52 @@ namespace MW.EditorTools.Modules.PropReplacer
 {
     public sealed partial class PropReplacerSystem : UISystemBase
     {
-        [Serializable] public sealed class RowState { public int index; public string type, value; }
+        [Serializable] public sealed class RowState { public int index; public string type, value;  }
         [Serializable] public sealed class HoverText { public string[] samples; }
-        [Serializable] public sealed class State { public string highlightKey="",highlightList="",highlightComponent="",highlightStatus="";public int highlightPage=-1,highlightIndex=-1,highlightSourceIndex=-1;public bool available, hasRow, canPaste; public int selected; public RowState[] rows; public string asset, rowType, current, clipboard, pasteBlocked, undoStatus, status; }
+        [Serializable] public sealed partial class State { public string highlightKey="",highlightList="",highlightComponent="",highlightStatus="";public int highlightPage=-1,highlightIndex=-1,highlightSourceIndex=-1;public bool available, hasRow, canPaste; public int selected; public int nativeSelection, matchCount, chooserRevision, chooserSurfaceCount; public string[] choices; public string nativeElement="",replacement="",clickHint=""; public RowState[] rows; public string asset, rowType, current, clipboard, pasteBlocked, undoStatus, status; }
         private sealed class Row { internal PrefabBase Root; internal PrefabBase[] Ancestors; internal ComponentBase Owner; internal FieldInfo ListField, ReferenceField; internal IList List; internal object Value; internal int Index; internal string Label; }
         private sealed class Clip { internal Type RowType; internal PrefabBase Replacement; internal string SourceAsset, Label; }
         private static readonly string[] References={nameof(ObjectSubObjectInfo.m_Object),nameof(ObjectSubAreaInfo.m_AreaPrefab),nameof(ObjectSubNetInfo.m_NetPrefab),nameof(EffectSource.EffectSettings.m_Effect),nameof(ObjectSubLaneInfo.m_LanePrefab)};
         private string browserCandidate; private float browserCandidateTime=-100;
         private PrefabBase browserCandidateAsset;
         private PrefabBase reportAsset;
+        private Entity publishedNativeEntity, browserOverride;
+        private Row publishedNativeRow;
+        private PrefabBase publishedNativeAsset;
+        private PrefabBase publishedNativePrefab;
+        private Clip publishedNativeClipboard;
+        private int nativeSelectionRevision;
+        private int publishedNativeMatchCount;
         private EditorContextService context; private ValueBinding<string> binding; private string published,status="Hover an element in the viewport and press Ctrl+C, or choose a row below."; private Clip clipboard; private PrefabBase selectedRoot; private object selectedValue; private FieldInfo hoverEntity; private Func<bool> shortcutAllowed;
         internal Action BeforeWrite;
         public override GameMode gameMode=>GameMode.Editor;
         protected override void OnCreate(){base.OnCreate();AddBinding(binding=new ValueBinding<string>("mwPropReplacer","state","{}"));AddBinding(new TriggerBinding<string>("mwPropReplacer","command",Command));AddBinding(new TriggerBinding<string>("mwPropReplacer","hoverCopy",HoverCopy));AddBinding(new TriggerBinding<string>("mwPropReplacer","hoverCandidate",value=>{browserCandidate=value;browserCandidateAsset=context?.Asset;browserCandidateTime=UnityEngine.Time.realtimeSinceStartup;}));}
         internal void Initialize(EditorContextService value,Action beforeWrite,Func<bool> allowShortcut){context=value;BeforeWrite=beforeWrite;shortcutAllowed=allowShortcut;hoverEntity=typeof(DefaultToolSystem).GetField("m_LastRaycastEntity",BindingFlags.Instance|BindingFlags.NonPublic)??throw new NotSupportedException("Viewport hover API unavailable.");Enabled=true;}
-        internal void Release(){Enabled=false;pendingViewportClipboard=null;requiredViewportHit=null;context=null;BeforeWrite=null;CanRecordUndo=null;RecordUndo=null;shortcutAllowed=null;hoverEntity=null;clipboard=null;selectedRoot=null;selectedValue=null;published=null;}
+        internal void Release(){Enabled=false;pendingViewportClipboard=null;requiredViewportHit=null;context=null;BeforeWrite=null;CanRecordUndo=null;RecordUndo=null;shortcutAllowed=null;hoverEntity=null;clipboard=null;placementColorSource=null;selectedRoot=null;selectedValue=null;published=null;}
         private void Command(string command)
         {
             TrackReportAsset();
             try
             {
                 if(context==null||!context.Available||context.DialogBusy)throw new InvalidOperationException("Select an editable element row and close open dialogs.");
+                if(command=="replaceInViewport"){BeginClickReplacement(clipboard);Publish();return;}
+                if(HandlePlacementColor(command)||HandleReplacementChoice(command)){Publish();return;}
+                if(command!=null&&(command.StartsWith("copyNative|",StringComparison.Ordinal)||command.StartsWith("pasteNative|",StringComparison.Ordinal)||command.StartsWith("batchNative|",StringComparison.Ordinal))){
+                    var selected=NativeElementEntity();
+                    var nativeRow=ReadNativeElement(selected);
+                    if(!int.TryParse(command.Substring(command.IndexOf('|')+1),out var revision)||revision!=nativeSelectionRevision||
+                        nativeRow==null||!ReferenceEquals(context.Asset,publishedNativeAsset)||
+                        !ReferenceEquals(clipboard,publishedNativeClipboard)||!SameNativeRow(selected,nativeRow))
+                        throw new InvalidOperationException("The selected prop changed. Select it again.");
+                    if(command.StartsWith("copyNative|",StringComparison.Ordinal))Copy(nativeRow);
+                    else {
+                        bool batch=command.StartsWith("batchNative|",StringComparison.Ordinal);
+                        if(batch&&(!ReferenceEquals(nativeRow.Root,context.Asset)||MatchingReplacementCount(nativeRow)!=publishedNativeMatchCount))
+                            throw new InvalidOperationException("The matching placements changed. Review the count before replacing all.");
+                        Replace(nativeRow,batch);
+                    }
+                    Publish();return;
+                }
                 bool targetMode=World.GetExistingSystemManaged<ToolSystem>()?.activeTool is IViewportTargetSource<Entity>;
                 if(command=="copyTarget"||command=="pasteTarget"||command=="batchTarget"||
                     (targetMode&&(command=="copy"||command=="paste"||command=="batch")))
@@ -51,6 +76,7 @@ namespace MW.EditorTools.Modules.PropReplacer
                 if(command!=null&&command.StartsWith("select|",StringComparison.Ordinal))
                 {
                     int index;if(!int.TryParse(command.Substring(7),out index)||index<0||index>=rows.Length)throw new InvalidOperationException("The element list changed. Choose the row again.");
+                    browserOverride=NativeElementEntity();
                     selectedRoot=rows[index].Root;selectedValue=rows[index].Value;status="Chosen "+rows[index].Label+" row "+(rows[index].Index+1)+".";
                 }
                 else if(command=="copy") Copy(Chosen(rows));
@@ -218,16 +244,46 @@ namespace MW.EditorTools.Modules.PropReplacer
         private void TrackReportAsset()
         {
             var asset = context?.Asset;
-            if (!ReferenceEquals(reportAsset, asset)) { reportAsset = asset; status = "";surfaceUndoReason=""; }
+            if (!ReferenceEquals(reportAsset, asset)) { reportAsset = asset; status = "";surfaceUndoReason="";browserOverride=Entity.Null; }
         }
-        protected override void OnUpdate(){base.OnUpdate();TrackReportAsset();CheckFoliageWitnesses();CheckSurfaceRenderDeadline();PollClipboardShortcuts();Publish();}
+        protected override void OnUpdate(){base.OnUpdate();TrackReportAsset();CheckFoliageWitnesses();CheckSurfaceRenderDeadline();ApplyQueuedClickReplacement();if(clickReplacement==null)PollClipboardShortcuts();Publish();}
         private void Publish()
         {
             Row[] rows=new Row[0];Row row=null;try{if(context?.Available==true){rows=ResolveRows();row=Chosen(rows);}}catch{}
             var current=row?.ReferenceField.GetValue(row.Value) as PrefabBase;
             var state=new State{available=context?.EditorAvailable==true,hasRow=row!=null,canPaste=row!=null&&clipboard!=null&&PasteBlockReason.Length==0&&row.Value.GetType()==clipboard.RowType,pasteBlocked=PasteBlockReason,undoStatus=surfaceUndoReason,selected=Array.FindIndex(rows,r=>ReferenceEquals(r.Value,row?.Value)),rows=rows.Select((r,i)=>new RowState{index=i,type=r.Label+" "+(r.Index+1),value=(r.ReferenceField.GetValue(r.Value) as PrefabBase)?.name??"Missing reference"}).ToArray(),asset=context?.Asset?.name??"No asset selected",rowType=row?.Label??"No element row chosen",current=current?.name??"",clipboard=clipboard==null?"Clipboard empty":clipboard.Replacement.name+" ("+clipboard.Label+" from "+clipboard.SourceAsset+")",status=status};
-            PublishViewportRowHighlight(state);
+            var nativeEntity=NativeElementEntity();
+            if(browserOverride!=nativeEntity)browserOverride=Entity.Null;
+            var nativeRow=ReadNativeElement(nativeEntity);
+            var nativeMatchCount=nativeRow!=null&&ReferenceEquals(nativeRow.Root,context.Asset)?MatchingReplacementCount(nativeRow):0;
+            if(!ReferenceEquals(context?.Asset,publishedNativeAsset)||!ReferenceEquals(clipboard,publishedNativeClipboard)||
+                !SameNativeRow(nativeEntity,nativeRow)||nativeMatchCount!=publishedNativeMatchCount){
+                publishedNativeEntity=nativeEntity;publishedNativeRow=nativeRow;publishedNativeAsset=context?.Asset;
+                publishedNativePrefab=NativeRowPrefab(nativeRow);publishedNativeClipboard=clipboard;
+                publishedNativeMatchCount=nativeMatchCount;
+                nativeSelectionRevision++;
+            }
+            if(nativeRow!=null){
+                state.nativeSelection=nativeSelectionRevision;
+                state.nativeElement=publishedNativePrefab?.name??"";
+                state.canPaste=clipboard?.RowType==nativeRow.Value.GetType()&&nativeRow.ReferenceField.FieldType.IsInstanceOfType(clipboard.Replacement)&&PasteBlockReason.Length==0;
+                PublishViewportRowHighlight(state,nativeEntity,nativeRow);
+            }
+            state.replacement=clipboard?.Replacement?.name??"";
+            var destination=nativeRow??row;
+            state.clickHint=clickHint.Length==0?NativeSurfaceHint:clickHint;
+            if(destination!=null){
+                state.canPaste&=!ReferenceEquals(NativeRowPrefab(destination),clipboard?.Replacement);
+                if(ReferenceEquals(destination.Root,context.Asset))state.matchCount=nativeRow!=null?nativeMatchCount:MatchingReplacementCount(destination);
+            }
+            PublishReplacementChoices(state,destination);
+            PublishPlacementColor(state,nativeRow);
             var json=UnityEngine.JsonUtility.ToJson(state);if(json!=published){published=json;binding.Update(json);}
         }
+        private bool SameNativeRow(Entity id,Row row)=>id==publishedNativeEntity&&
+            (row==null?publishedNativeRow==null:publishedNativeRow!=null&&ReferenceEquals(row.Root,publishedNativeRow.Root)&&
+                ReferenceEquals(row.Value,publishedNativeRow.Value)&&row.Index==publishedNativeRow.Index&&
+                ReferenceEquals(NativeRowPrefab(row),publishedNativePrefab));
+        private static PrefabBase NativeRowPrefab(Row row)=>row?.ReferenceField.GetValue(row.Value) as PrefabBase;
     }
 }

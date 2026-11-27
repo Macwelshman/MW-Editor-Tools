@@ -146,7 +146,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             if (!EditorReady) return;
             Run(delegate {
                 var c = JsonUtility.FromJson<CommandData>(json);
-                if(c==null)throw new ArgumentException("Missing colour command.");
+                if(c==null)throw new ArgumentException("Missing color command.");
                 ColourWriteGate.Before(c.action,BlockReason,BeforeWrite);
                 switch (c.action)
                 {
@@ -182,7 +182,7 @@ namespace MW.EditorTools.Modules.ColourVariations
                     default: throw new ArgumentException("Unknown MW command.");
                 }
                 if(c.action=="apply" || c.action=="paste" || c.action=="confirm" || c.action=="undo" || c.action=="reset")
-                    MW.EditorTools.Mod.Log.Info("Integrated Colours completed command: "+c.action);
+                    MW.EditorTools.Mod.Log.Info("Integrated Colors completed command: "+c.action);
             });
         }
     }

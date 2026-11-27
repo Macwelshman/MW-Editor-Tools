@@ -21,7 +21,7 @@ namespace Game.Common {struct Updated{}struct BatchesUpdated{}}
 namespace MW.EditorTools {static class Mod {internal static Logger Log=new();internal class Logger{internal void Warn(string message){}internal void Info(string message){}}}}
 namespace Game.Prefabs {class PrefabBase{internal string name="area";}class AreaPrefab:PrefabBase{}class ObjectSubAreaInfo{internal AreaPrefab m_AreaPrefab;internal float3[] m_NodePositions;internal int[] m_ParentMeshes;}}
 namespace Game.Tools {
-[Flags] enum TempFlags{Modify=1,Delete=2,Create=4}struct Temp{internal Unity.Entities.Entity m_Original;internal TempFlags m_Flags;}struct LocalNodeCache {internal float3 m_Position;internal int m_ParentMesh;}
+[Flags] enum TempFlags{Modify=1,Delete=2,Create=4,Replace=256}struct Temp{internal Unity.Entities.Entity m_Original;internal TempFlags m_Flags;}struct LocalNodeCache {internal float3 m_Position;internal int m_ParentMesh;}
 struct ControlPoint{internal Unity.Entities.Entity m_OriginalEntity;}
 enum ApplyMode{None,Apply,Clear}
 class ToolBaseSystem{internal Unity.Entities.World World;internal bool Allow=true;internal bool GetAllowApply()=>Allow;}
@@ -126,6 +126,7 @@ siblingTemp.m_Flags=Game.Tools.TempFlags.Delete;Check(!AreaMovePreviewPolicy.Mat
 siblingTemp.m_Flags=Game.Tools.TempFlags.Create;Check(!AreaMovePreviewPolicy.Matches(new[]{targetTemp,siblingTemp},id,new[]{sibling}),"created sibling refused");
 siblingTemp=default;Check(!AreaMovePreviewPolicy.Matches(new[]{targetTemp,siblingTemp},id,new[]{sibling}),"new original-less polygon refused");
 targetTemp.m_Flags=Game.Tools.TempFlags.Delete;Check(!AreaMovePreviewPolicy.Matches(new[]{targetTemp},id,null),"deleted target refused");
+targetTemp.m_Flags=Game.Tools.TempFlags.Replace|Game.Tools.TempFlags.Modify;Check(!AreaMovePreviewPolicy.Matches(new[]{targetTemp},id,null),"replacement preview is not an in-place move");
 Check(!AreaMovePreviewPolicy.Matches(new[]{siblingTemp},id,new[]{sibling}),"missing target refused");
 Check(!AreaMovePreviewPolicy.Matches(Array.Empty<Game.Tools.Temp>(),id,null),"empty preview refused");
 active=new();tool.World=active.world;tool.actualMode=Game.Tools.AreaToolSystem.Mode.Edit;tool.recreate=Unity.Entities.Entity.Null;tool.State=0;tool.Points=new(){Items=new[]{new Game.Tools.ControlPoint{m_OriginalEntity=id}}};tool.applyMode=Game.Tools.ApplyMode.Clear;

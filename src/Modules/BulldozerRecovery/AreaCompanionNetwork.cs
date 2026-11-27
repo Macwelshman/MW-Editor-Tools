@@ -15,6 +15,20 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             internal bool HasLocal;
             internal Game.Tools.LocalTransformCache Local;
         }
+        internal sealed class RoadAnchor
+        {
+            internal readonly Entity Id, Prefab;
+            internal readonly Game.Net.Edge Edge;
+            internal readonly Game.Net.Curve Curve;
+
+            internal RoadAnchor(Entity id, Entity prefab, Game.Net.Edge edge, Game.Net.Curve curve)
+            { Id=id; Prefab=prefab; Edge=edge; Curve=curve; }
+
+            internal bool Matches(RoadAnchor other) => other!=null && Id==other.Id && Prefab==other.Prefab &&
+                Edge.Equals(other.Edge) && Finite(Curve.m_Bezier) && Curve.Equals(other.Curve);
+        }
+        internal RoadAnchor ConnectedRoad;
+
         internal Anchor[] Anchors=Array.Empty<Anchor>();
         internal sealed class Item {
             internal Item DetachedCopy()=>(Item)MemberwiseClone();
@@ -88,7 +102,9 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 if(!CanRestoreLocal(oldParent.Local,parent.Local)||!SameData(oldParent,parentProof,false,false,false))return live;
                 var lanes=Items.Where(i=>i.Owner==oldParent.Id&&i.HasLane&&ReferenceEquals(i.Prefab,live.Prefab)&&i.Lane.m_StartNode.GetOwnerIndex()==oldParent.Id.Index&&i.Lane.m_MiddleNode.GetOwnerIndex()==oldParent.Id.Index&&i.Lane.m_EndNode.GetOwnerIndex()==oldParent.Id.Index).ToArray();
                 if(lanes.Length!=1)return live;var old=lanes[0];
-                if(!ReferenceEquals(old.Prefab,oldParent.Prefab)||!ReferenceEquals(live.Prefab,parent.Prefab)||old.HasLocal||old.HasEdge||old.HasNode||old.HasConnection||old.HasSecondary||old.HasContainer||!old.HasCurve||
+                // A generated lane can have its own prefab. Its identity is
+                // matched to the captured lane, and ownership is proved below.
+                if(old.HasLocal||old.HasEdge||old.HasNode||old.HasConnection||old.HasSecondary||old.HasContainer||!old.HasCurve||
                     oldParent.SubLanes.Count(l=>l.m_SubLane==old.Id)!=1||parent.SubLanes.Count(l=>l.m_SubLane==live.Id)!=1||
                     oldParent.SubLanes.Single(l=>l.m_SubLane==old.Id).m_PathMethods!=parent.SubLanes.Single(l=>l.m_SubLane==live.Id).m_PathMethods||
                     live.Lane.m_StartNode.GetOwnerIndex()!=parent.Id.Index||live.Lane.m_MiddleNode.GetOwnerIndex()!=parent.Id.Index||live.Lane.m_EndNode.GetOwnerIndex()!=parent.Id.Index||
@@ -97,7 +113,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                     !Near(old.Curve.m_Bezier.a,live.Curve.m_Bezier.a)||!Near(old.Curve.m_Bezier.d,live.Curve.m_Bezier.d))return live;
                 var copy=live.DetachedCopy();var curve=copy.Curve.m_Bezier;curve.b.y=old.Curve.m_Bezier.b.y;curve.c.y=old.Curve.m_Bezier.c.y;copy.Curve.m_Bezier=curve;return copy;
             }).ToArray();
-            return new AreaCompanionNetwork{Owner=actual.Owner,Items=items,Anchors=actual.Anchors,RootNets=actual.RootNets,RootLanes=actual.RootLanes};
+            return new AreaCompanionNetwork{Owner=actual.Owner,Items=items,Anchors=actual.Anchors,ConnectedRoad=actual.ConnectedRoad,RootNets=actual.RootNets,RootLanes=actual.RootLanes};
         }
         private bool TryMapCore(AreaCompanionNetwork actual,bool seeds,out Dictionary<Entity,Entity> map,out string refusal,bool compareLocal,bool nativeRounding,bool rebuiltObjects,bool diagnostics=false) {
             refusal=null;
@@ -177,6 +193,8 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 lane.m_MiddleNode.Equals(new Game.Pathfind.PathNode(new Entity{Index=middle},(ushort)3));
         }
         private bool MapAnchors(AreaCompanionNetwork actual,Dictionary<Entity,Entity> map,bool rounding,bool rebuiltObjects=false) {
+            if(ConnectedRoad==null ? actual.ConnectedRoad!=null : !ConnectedRoad.Matches(actual.ConnectedRoad))return false;
+            if(ConnectedRoad!=null && !EntityReferenceMap.Add(map,ConnectedRoad.Id,ConnectedRoad.Id))return false;
             if(Anchors.Length!=actual.Anchors.Length)return false;
             var used=new HashSet<Entity>();
             foreach(var anchor in Anchors){

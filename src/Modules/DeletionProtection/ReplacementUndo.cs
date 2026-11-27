@@ -6,7 +6,7 @@ namespace MW.EditorTools.Modules.DeletionProtection {
         private ReplacementUndoAction replacementUndo;
         private ReplacementUndoAction shortcutReplacement;
         private bool ReplacementRecoveryReady => enabledFeature && settings?.recovery==true && !Saving && !OperationBusy && context?.EditorAvailable==true && !context.DialogBusy;
-        internal bool CanRecordReplacementUndo => CanAct && !OperationBusy;
+        internal bool CanRecordReplacementUndo => ReplacementRecoveryReady && System.Threading.Thread.CurrentThread.ManagedThreadId==thread;
         internal void RecordReplacementUndo(ReplacementUndoAction action) {
             if(!CanRecordReplacementUndo)throw new InvalidOperationException("Replacement Undo is unavailable. Enable recovery and close pending editor operations.");
             bulldozerTrace?.Invalidate();Clear("Replacement ready to Undo");

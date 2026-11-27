@@ -103,6 +103,15 @@ internal static class MarkerMoveChecks {
         Check(!childBefore.TryMap(restoredChild,false,out _,false,true,false,invalidPose),"nonfinite-cache witness cannot use a different owner pose");
         freshParent.Local=savedLocal;
         Check(childBefore.TryMap(restoredChild,true,out _,true,true,false,ownerPose),"direct fence restoration with fresh parent and child IDs verifies exact data after cache repair");
+        childBefore.Items.Last().Prefab=prefab;
+        freshChild.Prefab=prefab;
+        freshParent.Local.m_Curve.a.x=float.NaN;
+        Check(childBefore.TryMap(restoredChild,false,out _,false,true,false,ownerPose),"generated lane with its own prefab reaches native cache repair");
+        freshParent.Local=savedLocal;
+        Check(childBefore.TryMap(restoredChild,true,out _,true,true,false,ownerPose),"generated lane with its own prefab passes strict final mapping");
+        freshChild.Prefab=lane;
+        Check(!childBefore.TryMap(restoredChild,true,out _,true,true,false,ownerPose),"generated lane prefab substitution is refused");
+        childBefore.Items.Last().Prefab=lane;
         freshParent.Seed.m_Seed++;freshChild.Seed.m_Seed++;
         Check(childBefore.TryMap(restoredChild,false,out _,false,true,true,ownerPose),"seed repair preflight retains parent-derived geometry proof");
         Check(!childBefore.TryMap(restoredChild,true,out _,true,true,true,ownerPose),"final child/parent seed verification cannot be bypassed");

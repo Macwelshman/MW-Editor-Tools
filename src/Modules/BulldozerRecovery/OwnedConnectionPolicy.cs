@@ -28,7 +28,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 while(anchor.Id!=before.Owner){if(deleted.Contains(anchor.Id)||!chain.Add(anchor.Id))return null;needed.Add(anchor.Id);
                     if(anchor.Owner==before.Owner)break;if(!anchors.TryGetValue(anchor.Owner,out anchor))return null;}
             }
-            var projected=new AreaCompanionNetwork{Owner=before.Owner,Items=kept,Anchors=before.Anchors.Where(a=>needed.Contains(a.Id)).ToArray(),RootNets=before.RootNets,RootLanes=before.RootLanes.Where(l=>!removed.Contains(l.m_SubLane)).ToArray()};
+            var projected=new AreaCompanionNetwork{Owner=before.Owner,Items=kept,ConnectedRoad=before.ConnectedRoad,Anchors=before.Anchors.Where(a=>needed.Contains(a.Id)).ToArray(),RootNets=before.RootNets,RootLanes=before.RootLanes.Where(l=>!removed.Contains(l.m_SubLane)).ToArray()};
             return projected.TryMap(after,false,out var map)&&map.All(p=>p.Key==p.Value)?projected:null;
         }
         private static bool SameAreaPath(Game.Pathfind.PathNode a,Game.Pathfind.PathNode b,Entity owner,Entity actualOwner){
@@ -53,7 +53,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 if(matches.Length!=1)return false;
                 var copy=item.DetachedCopy();copy.Curve=matches[0].Curve;adjusted.Add(copy);
             }
-            var proof=new AreaCompanionNetwork{Owner=before.Owner,Items=adjusted.ToArray(),RootNets=before.RootNets,RootLanes=before.RootLanes};
+            var proof=new AreaCompanionNetwork{Owner=before.Owner,Items=adjusted.ToArray(),ConnectedRoad=before.ConnectedRoad,RootNets=before.RootNets,RootLanes=before.RootLanes};
             return proof.TryMap(after,true,out map);
         }
     }

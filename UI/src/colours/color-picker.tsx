@@ -53,8 +53,8 @@ export function ColorPicker({value, label, anchor, onChange, onClose}: {value:st
             else if(!e.shiftKey && document.activeElement === last) {e.preventDefault();first.focus();}
         }}}>
         <div ref={dialog} className="mwet-colors-picker-dialog" style={{ left: position.left, top: position.top }} role="dialog" aria-label={"Edit " + label}>
-            <div className="mwet-colors-picker-heading"><strong>{label}</strong><button ref={close} onClick={onClose} aria-label="Close colour picker">×</button></div>
-            <svg className="mwet-colors-wheel" viewBox="0 0 200 200" onMouseDown={pick} onMouseMove={pick} aria-label="Colour wheel">
+            <div className="mwet-colors-picker-heading"><strong>{label}</strong><button ref={close} onClick={onClose} aria-label="Close color picker">×</button></div>
+            <svg className="mwet-colors-wheel" viewBox="0 0 200 200" onMouseDown={pick} onMouseMove={pick} aria-label="Color wheel">
                 <defs><radialGradient id="mwet-colors-wheel-white"><stop offset="0" stopColor="white"/><stop offset="1" stopColor="white" stopOpacity="0"/></radialGradient></defs>
                 {Array.from({length:120},(_,i) => {const a=i*3*Math.PI/180,b=(i*3+3.5)*Math.PI/180;
                     return <path key={i} fill={hex(i*3,1,1,255)} d={`M100 100 L${100+96*Math.cos(a)} ${100+96*Math.sin(a)} A96 96 0 0 1 ${100+96*Math.cos(b)} ${100+96*Math.sin(b)} Z`}/>;})}
@@ -67,7 +67,7 @@ export function ColorPicker({value, label, anchor, onChange, onClose}: {value:st
                 return <label className="mwet-colors-slider-row" key={key}><span>{name}</span><input type="range" min="0" max={max} step="1" value={number} onChange={e => update({[key]:Number(e.currentTarget.value) / (percent ? 100 : 1)})}/><span>{number}</span></label>;
             })}
             <div className="mwet-colors-picker-result"><span className="mwet-colors-swatch" style={{backgroundColor:result}}/>{result}</div>
-            <div className="mwet-colors-actions"><Button variant="primary" onSelect={() => {onChange(result);onClose();}}>Use colour</Button><Button onSelect={onClose}>Cancel</Button></div>
+            <div className="mwet-colors-actions"><Button variant="primary" onSelect={() => {onChange(result);onClose();}}>Use color</Button><Button onSelect={onClose}>Cancel</Button></div>
         </div>
     </div></AutoNavigationScope>, document.body);
 }

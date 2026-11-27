@@ -17,8 +17,23 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             foreach(var row in after){int index=remaining.FindIndex(p=>ReferenceEquals(p,row.m_AreaPrefab));if(index<0)return false;remaining.RemoveAt(index);}
             return remaining.Count==0;
         }
-        internal static bool ValidRow(ObjectSubAreaInfo row)=>row!=null&&!ReferenceEquals(row.m_AreaPrefab,null)&&row.m_NodePositions!=null&&
-            row.m_NodePositions.Length>=3&&row.m_NodePositions.Length<=4096&&row.m_NodePositions.All(p=>math.all(math.isfinite(p)))&&
+        internal static bool RetainedReferencesMatch(ObjectSubAreaInfo[] before,ObjectSubAreaInfo[] after) {
+            if(before==null||after==null||before.Length!=after.Length||before.Any(row=>!ValidRetainedSource(row))||after.Any(row=>!ValidRow(row)))return false;
+            var unmatched=after.Select(row=>row.m_AreaPrefab).ToList();
+            foreach(var row in before){
+                var index=unmatched.FindIndex(prefab=>ReferenceEquals(prefab,row.m_AreaPrefab));
+                if(index<0)return false;
+                unmatched.RemoveAt(index);
+            }
+            return true;
+        }
+
+        // Older source rows use an empty array for “no parent meshes”.
+        // Native ListObjectSubAreas writes null when every parent mesh is -1.
+        private static bool ValidRetainedSource(ObjectSubAreaInfo row)=>ValidRow(row)||HasValidGeometry(row)&&row.m_ParentMeshes?.Length==0;
+        private static bool HasValidGeometry(ObjectSubAreaInfo row)=>row!=null&&!ReferenceEquals(row.m_AreaPrefab,null)&&row.m_NodePositions!=null&&
+            row.m_NodePositions.Length>=3&&row.m_NodePositions.Length<=4096&&row.m_NodePositions.All(p=>math.all(math.isfinite(p)));
+        internal static bool ValidRow(ObjectSubAreaInfo row)=>HasValidGeometry(row)&&
             (row.m_ParentMeshes==null||row.m_ParentMeshes.Length==row.m_NodePositions.Length);
         private static bool SameDescriptor(ObjectSubAreaInfo a,ObjectSubAreaInfo b)=>a!=null&&b!=null&&ReferenceEquals(a.m_AreaPrefab,b.m_AreaPrefab)&&
             (a.m_ParentMeshes==null?b.m_ParentMeshes==null:b.m_ParentMeshes!=null&&a.m_ParentMeshes.SequenceEqual(b.m_ParentMeshes))&&

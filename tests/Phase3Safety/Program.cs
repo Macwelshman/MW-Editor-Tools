@@ -257,6 +257,15 @@ internal static class Program
         Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},new[]{targetRow},areaIdentity),"wrong prefab removal refused");
         Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},Array.Empty<ObjectSubAreaInfo>(),areaIdentity),"multiple area removals refused");
         Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},new[]{rewrittenRow},null),"missing native target identity refused");
+        Check(MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{targetRow,retainedRow},new[]{rewrittenRow,targetRow}),"prop-only deletion can provisionally accept reordered and normalized area sources");
+        Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{targetRow,retainedRow},new[]{targetRow,targetRow}),"substituted area prefab is refused");
+        Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{targetRow,retainedRow},new[]{retainedRow}),"area removal during prop deletion is refused");
+        MW.EditorTools.Modules.BulldozerRecovery.NormalizedAreaFields.Apply(beforeFields,afterFields,(key,value)=>beforeFields[key]=value,retainAreas:true);
+        Check(ReferenceEquals(beforeFields["ObjectSubAreas.m_SubAreas"],afterFields["ObjectSubAreas.m_SubAreas"]),"verified prop-deletion area normalization stays outside Undo");
+        var emptyParents=new ObjectSubAreaInfo{m_AreaPrefab=surfaceIdentity,m_NodePositions=retainedRow.m_NodePositions,m_ParentMeshes=Array.Empty<int>()};
+        var nullParents=new ObjectSubAreaInfo{m_AreaPrefab=surfaceIdentity,m_NodePositions=retainedRow.m_NodePositions};
+        Check(MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{emptyParents},new[]{nullParents}),"native empty-to-null parent mesh normalization passes the source gate");
+        Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{nullParents},new[]{emptyParents}),"native after-image still requires valid parent mesh layout");
         rewrittenRow.m_NodePositions[0]=new float3(float.NaN);Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},new[]{rewrittenRow},areaIdentity),"nonfinite serialized polygon refused");
         rewrittenRow.m_NodePositions[0]=new float3(1);rewrittenRow.m_ParentMeshes=new[]{-1};Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},new[]{rewrittenRow},areaIdentity),"invalid serialized parent mesh shape refused");
         var history = new TransactionHistory<int>(20);

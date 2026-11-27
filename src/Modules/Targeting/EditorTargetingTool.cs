@@ -30,12 +30,24 @@ namespace MW.EditorTools.Modules.Targeting
         private static readonly bool detailedTargetDiagnostics=string.Equals(Environment.GetEnvironmentVariable("MW_EDITOR_TOOLS_DIAGNOSTICS"),"1",StringComparison.Ordinal);
         private Entity previousHover;
         private Entity pendingClick;
+        private bool pendingBatch;
+        private Action<Entity> previewReplacement;
+        private Action<Entity,bool> queueReplacement;
+        private Func<bool> shiftHeld;
+        private bool clickFromToolMode;
         private int hoverFrames;
         private Entity feedbackTarget;
         private bool feedbackSelected;
         private string lastAvailability;
-        public override string toolID => "MW.EditorTools.Targeting";
-        public override PrefabBase GetPrefab() => null;
+        internal ToolBaseSystem ReplacementNativeTool { get; private set; }
+        private PrefabBase replacementPrefab;
+        public override string toolID => ReplacementNativeTool?.toolID ?? "MW.EditorTools.Targeting";
+        public override PrefabBase GetPrefab() => replacementPrefab;
+        public override int uiModeIndex => ReplacementNativeTool==null ? base.uiModeIndex : ReplacementToolModes.ReplaceMode;
+        public override void GetUIModes(System.Collections.Generic.List<ToolMode> modes)
+        {
+            ReplacementNativeTool?.GetUIModes(modes);
+        }
         public override bool TrySetPrefab(PrefabBase prefab) => false;
 
         internal static string CompatibilityFailure() => TargetingCompatibility.GetFailure(
@@ -47,7 +59,8 @@ namespace MW.EditorTools.Modules.Targeting
             context = value; recovery = history; allowed = canUse; Enabled = false;
         }
         private bool Active => ReferenceEquals(m_ToolSystem.activeTool, this);
-        private bool Ready => context?.Available == true && context.Asset != null && !context.Asset.isReadOnly &&
+        private bool Ready => context?.EditorAvailable == true &&
+            (clickFromToolMode||context.Available&&context.Asset!=null&&!context.Asset.isReadOnly) &&
             !context.DialogBusy && allowed?.Invoke() == true;
 
         internal TargetingState GetState()
@@ -80,6 +93,32 @@ namespace MW.EditorTools.Modules.Targeting
             }
         }
         private void Stop() { if (Active) m_ToolSystem.activeTool = World.GetExistingSystemManaged<DefaultToolSystem>(); }
+        internal bool BeginClickReplacement(Action<Entity> preview,Action<Entity,bool> apply,Func<bool> shift,ToolBaseSystem nativeTool)
+        {
+            bool fromToolMode=nativeTool!=null;
+            if(Active||(fromToolMode?context?.EditorAvailable!=true||context.DialogBusy||allowed?.Invoke()!=true:!GetState().available))return false;
+            ReplacementNativeTool=nativeTool;
+            SetReplacementPrefab(nativeTool?.GetPrefab());
+            previewReplacement=preview;queueReplacement=apply;shiftHeld=shift;clickFromToolMode=fromToolMode;m_ToolSystem.activeTool=this;
+            return true;
+        }
+        internal void SetReplacementPrefab(PrefabBase prefab)
+        {
+            replacementPrefab=prefab;
+            requireAreas=prefab is SpacePrefab ? Game.Areas.AreaTypeMask.Spaces :
+                ReplacementNativeTool?.requireAreas ?? Game.Areas.AreaTypeMask.None;
+            selection.SetFilter(prefab is NetPrefab ? "networks" : "all");
+            selection.SetContext(context.Asset);
+            selection.Clear();
+            ClearFeedback();
+        }
+        internal void PrepareClickReplacement(bool keepActive)
+        {
+            m_ToolRaycastSystem.GetRaycastResult(out _);
+            RestoreOutlineBeforeEdit?.Invoke();
+            if(keepActive){selection.Clear();ClearFeedback();hoverFrames=0;previousHover=Entity.Null;}
+            else Stop();
+        }
         internal System.Action RestoreOutlineBeforeEdit;
         private bool inspectorEditStopped;
         internal void PauseForInspectorEdit() {
@@ -103,6 +142,8 @@ namespace MW.EditorTools.Modules.Targeting
         protected override void OnStopRunning()
         {
             applyAction.shouldBeEnabled = false; cancelAction.shouldBeEnabled = false;
+            previewReplacement=null;queueReplacement=null;shiftHeld=null;clickFromToolMode=false;
+            ReplacementNativeTool=null;replacementPrefab=null;requireAreas=Game.Areas.AreaTypeMask.None;
             selection.Clear(); ClearFeedback(); base.OnStopRunning();
         }
         public override void InitializeRaycast()
@@ -153,14 +194,22 @@ namespace MW.EditorTools.Modules.Targeting
                 if(detailedTargetDiagnostics&&hit!=previousHover&&(kind==TargetKind.Surface||kind==TargetKind.Space))
                     MW.EditorTools.Mod.Log.Info("MW surface hover: entity="+hit+" name="+Describe(hit)+" rayOwner="+rayOwner+" rayHit="+rayHit+" position="+rayPosition+" boundary="+SurfaceBounds(hit)+" selected="+(selection.HasSelected?selection.Selected:Entity.Null));
                 previousHover = hit;
+                previewReplacement?.Invoke(hit);
                 if(blocked||hit==Entity.Null||pendingClick!=Entity.Null&&pendingClick!=hit)pendingClick=Entity.Null;
-                if(!blocked&&hit!=Entity.Null&&applyAction.WasPressedThisFrame()) {
+                bool clicked=!blocked&&(applyAction.WasPressedThisFrame()||
+                    queueReplacement!=null&&UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame==true);
+                if(clicked&&hit!=Entity.Null) {
                     if(selection.HasSelected&&selection.Selected!=hit){selection.ClearSelected();feedbackTarget=Entity.Null;}
                     pendingClick=hit;
+                    pendingBatch=shiftHeld?.Invoke()==true;
                 }
+                else if(clicked&&replacementPrefab is NetPrefab)
+                    Mod.Log.Info("Network Replace click has no verified target: "+reason);
                 if (hit != Entity.Null && hoverFrames > 0 && pendingClick==hit)
                 {
-                    selection.SelectHover(); feedbackTarget = Entity.Null;pendingClick=Entity.Null;
+                    if(queueReplacement!=null)queueReplacement(hit,pendingBatch);
+                    else selection.SelectHover();
+                    feedbackTarget = Entity.Null;pendingClick=Entity.Null;
                 }
                 state.hover = selection.HasHover ? Describe(selection.Hover) : "";
                 state.selected = selection.HasSelected ? Describe(selection.Selected) : "";
@@ -220,7 +269,7 @@ namespace MW.EditorTools.Modules.Targeting
                 // Only the inspected owning asset is edited, never those references.
                 if (ReferenceEquals(prefab, context.Asset)) matchesContext=!prefab.isReadOnly;
                 if (!EntityManager.HasComponent<Owner>(current)) {
-                    if(matchesContext)return true;
+                    if(matchesContext||clickFromToolMode&&context.Asset==null&&current!=id&&!prefab.isReadOnly)return true;
                     break;
                 }
                 var parent = EntityManager.GetComponentData<Owner>(current).m_Owner;

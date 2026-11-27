@@ -34,7 +34,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             }
             var live=new HashSet<Entity>(after.Items.Select(i=>i.Id));
             if(before.Items.Any(i=>!live.Contains(i.Id)&&!allowed.Contains(i.Id)))return Refused(out reason,"unrelated network companion removed");
-            var expected=new AreaCompanionNetwork{Owner=before.Owner,Anchors=before.Anchors.Where(a=>after.Anchors.Any(b=>b.Id==a.Id)).ToArray(),RootNets=before.RootNets.Where(live.Contains).ToArray(),
+            var expected=new AreaCompanionNetwork{Owner=before.Owner,ConnectedRoad=before.ConnectedRoad,Anchors=before.Anchors.Where(a=>after.Anchors.Any(b=>b.Id==a.Id)).ToArray(),RootNets=before.RootNets.Where(live.Contains).ToArray(),
                 RootLanes=before.RootLanes.Where(l=>live.Contains(l.m_SubLane)).ToArray(),Items=before.Items.Where(i=>live.Contains(i.Id)).Select(i=>{
                     // Preserve every captured typed lane field. Only links to the
                     // proved deleted target/descendants/orphan endpoints are pruned.

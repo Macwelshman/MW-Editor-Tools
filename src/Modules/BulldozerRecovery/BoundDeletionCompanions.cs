@@ -113,6 +113,18 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(expected.HasPlant)em.SetComponentData(id,expected.Plant);if(expected.HasTree)em.SetComponentData(id,expected.Tree);
             if(expected.Data.Colours!=null){var buffer=em.GetBuffer<Game.Rendering.MeshColor>(id);for(int i=0;i<expected.Data.Colours.Length;i++)buffer[i]=expected.Data.Colours[i];}
         }
+        private bool IsRetainedAreaRewrite(FieldValue field) =>
+            boundBefore!=null && !areaCapture && field.Owner is ObjectSubAreas && field.Field.Name==nameof(ObjectSubAreas.m_SubAreas) &&
+            AreaRemovalPolicy.RetainedReferencesMatch((ObjectSubAreaInfo[])field.Data.Materialize(),
+                (ObjectSubAreaInfo[])field.Field.GetValue(field.Owner));
+
+        private bool RewrittenAreasMatchLive(AreaImage[] areas){
+            var field=before.Fields.SingleOrDefault(value=>value.Owner is ObjectSubAreas && value.Field.Name==nameof(ObjectSubAreas.m_SubAreas));
+            if(field==null||field.Data.Matches(field.Field.GetValue(field.Owner)))return true;
+            return IsRetainedAreaRewrite(field) && AreaMovePolicy.Sources((ObjectSubAreaInfo[])field.Field.GetValue(field.Owner),
+                areas.Select(area=>area.Prefab as AreaPrefab).ToArray(),areas.Select(area=>area.Local).ToArray());
+        }
+
         private bool BoundCaptureReady(){
             if(boundBefore==null)return true;
             try{
@@ -125,6 +137,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                     if(network==null)return BoundWait(spawnDeletionRefusal??"deleted spawn/access object's generated connection closure differs");
                     expectedCompanions=boundBefore.WithNetwork(network);
                 }
+                if(!areaCapture&&!RewrittenAreasMatchLive(current.Areas))return BoundWait("rewritten area descriptors do not match live polygons");
                 if(!BoundCompanionsMap(expectedCompanions,current,observedOwner,out var map,session.Asset,false))return BoundWait("area/effect/network companion graph is not equivalent");
                 var retained=areaCapture?areaProps:forestBefore.Where(g=>g[0].Original!=nestedBefore[0].Original).ToArray();
                 var actual=MatchForest(retained,areaCapture?CaptureAreaProps(observedOwner):NestedRoots(capturedRootTypes,observedOwner).Select(root=>CaptureNestedImage(root,false)).ToArray());
