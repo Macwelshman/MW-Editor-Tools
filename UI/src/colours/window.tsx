@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { bindValue, trigger, useValue } from "cs2/api";
-import { Button as GameButton, Scrollable, Tooltip } from "cs2/ui";
+import { Button as GameButton, Dropdown, DropdownItem, DropdownToggle, Tooltip } from "cs2/ui";
 import { color, paletteRows } from "./palette";
 import { getModule } from "cs2/modding";
 import { ColorPicker } from "./color-picker";
@@ -55,9 +55,7 @@ function LoadedColors({ text, channel, onChange }: { text: string; channel: numb
             {row.length !== (channel === 2 ? 1 : 2) && <span className="mwet-colors-warning">Expected {channel === 2 ? "one color" : "two paired colors"} per line.</span>}
         </div>;
     });
-    return rows.length>3
-        ? <Scrollable vertical className="mwet-colors-loaded mwet-colors-loaded-scroll" trackVisibility="scrollable"><div>{content}</div></Scrollable>
-        : <div className="mwet-colors-loaded mwet-colors-loaded-static">{content}</div>;
+    return <div className={`mwet-colors-loaded ${rows.length>3?"mwet-colors-loaded-scroll":"mwet-colors-loaded-static"}`}>{content}</div>;
 }
 function ColorSection({ title, children, open, onToggle }: React.PropsWithChildren<{ title:string;open?:boolean;onToggle?:()=>void }>) {
     const [localOpen, setLocalOpen] = useState(true);
@@ -151,7 +149,17 @@ export function ColourVariationsContent({asset,channels,onChannelToggle}: {asset
         </div>
         <div className="mwet-colors-body mwet-colors-fixed-controls">
             <div className="mwet-colors-body-inner">
-            {(s.targets || []).length > 1 && <label className="mwet-colors-target-choice">Choose mesh <select aria-label="Choose target mesh" value={s.targetIndex || 0} onChange={e => { const index = Number(e.currentTarget.value); if (hasDraft) setPendingMesh(index); else command("target", { index }); }}>{s.targets!.map((t,i) => <option key={i} value={i}>{t}</option>)}</select></label>}
+            {(s.targets?.length ?? 0) > 1 && <div className="mwet-colors-target-choice">
+                <span>Choose mesh</span>
+                <Dropdown theme={{dropdownPopup:"mw-targeting-popup",dropdownMenu:"mw-targeting-menu",scrollable:"mw-targeting-menu-scroll",dropdownItem:"mw-targeting-item"}}
+                    content={s.targets!.map((target,index)=><DropdownItem key={index} value={index}
+                        selected={index===(s.targetIndex ?? 0)} onChange={()=>{
+                            if (hasDraft) setPendingMesh(index);
+                            else command("target", { index });
+                        }}>{target}</DropdownItem>)}>
+                    <DropdownToggle className="mw-targeting-dropdown" aria-label="Choose target mesh">{s.targets![s.targetIndex ?? 0] ?? "Choose mesh"}</DropdownToggle>
+                </Dropdown>
+            </div>}
             {pendingMesh !== null && <div className="mwet-colors-confirm" role="alert">
                 <p>Discard uncommitted palette edits and switch mesh?</p>
                 <Button disabled={blocked} onSelect={() => { command("target", { index: pendingMesh }); setPendingMesh(null); }}>Discard edits and switch mesh</Button>
@@ -166,7 +174,7 @@ export function ColourVariationsContent({asset,channels,onChannelToggle}: {asset
                     <Tooltip tooltip="Restore this mesh's color settings from before its last paste. Later edits prevent reset."><div><Button disabled={blocked || !s.canReset} onSelect={() => command("reset")}>Reset</Button></div></Tooltip>
                 </div>
             </section>}
-            {s.hasColors && <section className="mw-task-card">
+            {s.hasColors && !s.readOnly && <section className="mw-task-card">
                 <div className="mw-component-transfer-row"><strong>Variation group</strong><span className="mw-task-caption">{s.group}</span>
                     {(s.groupCount || 0) > 1 && <div className="mwet-colors-actions">
                         <Button disabled={blocked} onSelect={() => command("group", { index: ((s.groupIndex || 0) + s.groupCount! - 1) % s.groupCount! })}>Previous group</Button>

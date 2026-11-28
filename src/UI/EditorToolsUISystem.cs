@@ -76,6 +76,8 @@ namespace MW.EditorTools.UI
                 case "probabilityOpen": probabilityVisible = true; break;
                 case "probabilityClose": probabilityVisible = false; break;
                 case string request when request.StartsWith("probabilityApply|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityCopy|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityReplaceAll|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityRestore|", StringComparison.Ordinal):
                     if (visible && probabilityVisible)
                         probability.Execute(context.Asset, ProbabilityReady, context.Inspector, request);

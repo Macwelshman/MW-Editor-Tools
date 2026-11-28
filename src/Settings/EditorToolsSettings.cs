@@ -16,13 +16,13 @@ namespace MW.EditorTools.Settings
         public bool hideUIShortcut = true;
         public string hideUIKey = "BACKQUOTE";
         public int hideUIModifiers = 0;
-        public bool browserShortcuts;
-        public string buildingsKey="B", propsKey="D", foliageKey="F", areasKey="A", effectsKey="E", surfacesKey="S";
-        public int buildingsModifiers=4, propsModifiers=4, foliageModifiers=4, areasModifiers=4, effectsModifiers=4, surfacesModifiers=4;
-        internal static readonly string[] BrowserCategories={"Buildings","Props","Foliage","Areas","Effects","Surfaces"};
-        internal static readonly string[] BrowserDefaultKeys={"B","D","F","A","E","S"};
-        internal string BrowserKey(int i)=>i switch {0=>buildingsKey,1=>propsKey,2=>foliageKey,3=>areasKey,4=>effectsKey,5=>surfacesKey,_=>throw new ArgumentOutOfRangeException(nameof(i))};
-        internal int BrowserModifiers(int i)=>i switch {0=>buildingsModifiers,1=>propsModifiers,2=>foliageModifiers,3=>areasModifiers,4=>effectsModifiers,5=>surfacesModifiers,_=>throw new ArgumentOutOfRangeException(nameof(i))};
+        public bool browserShortcuts, stickyBrowser;
+        public string buildingsKey="B", propsKey="D", foliageKey="F", areasKey="A", effectsKey="E", surfacesKey="S", lightsKey="L";
+        public int buildingsModifiers=4, propsModifiers=4, foliageModifiers=4, areasModifiers=4, effectsModifiers=4, surfacesModifiers=4, lightsModifiers=4;
+        internal static readonly string[] BrowserCategories={"Buildings","Props","Foliage","Areas","Effects","Surfaces","Lights"};
+        internal static readonly string[] BrowserDefaultKeys={"B","D","F","A","E","S","L"};
+        internal string BrowserKey(int i)=>i switch {0=>buildingsKey,1=>propsKey,2=>foliageKey,3=>areasKey,4=>effectsKey,5=>surfacesKey,6=>lightsKey,_=>throw new ArgumentOutOfRangeException(nameof(i))};
+        internal int BrowserModifiers(int i)=>i switch {0=>buildingsModifiers,1=>propsModifiers,2=>foliageModifiers,3=>areasModifiers,4=>effectsModifiers,5=>surfacesModifiers,6=>lightsModifiers,_=>throw new ArgumentOutOfRangeException(nameof(i))};
         internal bool BrowserConflict(string key,int modifiers,int self=-1) {
             if(hideUIShortcut && hideUIKey==key && hideUIModifiers==modifiers)return true;
             if(self>=0 && shortcuts && ((undoKey==key&&undoModifiers==modifiers)||(redoKey==key&&redoModifiers==modifiers)))return true;
@@ -38,6 +38,7 @@ namespace MW.EditorTools.Settings
                 case 3: areasKey=key;areasModifiers=mask;break;
                 case 4: effectsKey=key;effectsModifiers=mask;break;
                 case 5: surfacesKey=key;surfacesModifiers=mask;break;
+                case 6: lightsKey=key;lightsModifiers=mask;break;
             }
         }
         public float windowX = .4f, windowY = .18f;
@@ -110,7 +111,7 @@ namespace MW.EditorTools.Settings
         }
         private static string BooleanJson(bool value) => value ? "true" : "false";
         private string BrowserJson() {
-            var json=",\"browserShortcuts\":"+BooleanJson(browserShortcuts);
+            var json=",\"browserShortcuts\":"+BooleanJson(browserShortcuts)+",\"stickyBrowser\":"+BooleanJson(stickyBrowser);
             for(int i=0;i<BrowserCategories.Length;i++) {
                 var name=BrowserCategories[i].ToLowerInvariant();
                 json+=",\""+name+"Key\":\""+BrowserKey(i)+"\",\""+name+"Modifiers\":"+BrowserModifiers(i).ToString(CultureInfo.InvariantCulture);
@@ -127,7 +128,7 @@ namespace MW.EditorTools.Settings
             if (json.IndexOf("\"redoModifiers\"", StringComparison.Ordinal) < 0) redoModifiers = 3;
             for(int i=0;i<BrowserCategories.Length;i++) {
                 var name=BrowserCategories[i].ToLowerInvariant();
-                if(json.IndexOf("\""+name+"Key\"",StringComparison.Ordinal)<0 || (BrowserModifiers(i)==5 && BrowserKey(i)==(i==1?"P":BrowserDefaultKeys[i]))) SetBrowserShortcut(i,BrowserDefaultKeys[i],4);
+                if(json.IndexOf("\""+name+"Key\"",StringComparison.Ordinal)<0 || (i<6 && BrowserModifiers(i)==5 && BrowserKey(i)==(i==1?"P":BrowserDefaultKeys[i]))) SetBrowserShortcut(i,BrowserDefaultKeys[i],4);
             }
         }
         internal bool ApplyOptions(bool enabled, string limit, string undo, string redo)

@@ -20,7 +20,7 @@ vm.runInNewContext(code,{exports:exported,require:name=>{
   if(name==='react')return react;
   if(name==='cs2/api')return {bindValue:(group,key)=>({group,key}),useValue:b=>b.key==='width'?490:JSON.stringify(state),trigger:()=>{}};
   if(name==='cs2/modding')return {getModule:()=>({button:'native-button'})};
-  if(name==='cs2/ui')return {Button:button,Tooltip:({children})=>children};
+  if(name==='cs2/ui')return {Button:button,Tooltip:({children})=>children,Dropdown:({children,content})=>React.createElement(React.Fragment,null,children,content),DropdownItem:props=>{if(typeof props.children!=="string")throw Error("Dropdown item requires a single text value");return React.createElement(button,props);},DropdownToggle:props=>{if(typeof props.children!=="string")throw Error("Dropdown toggle requires a single text value");return React.createElement(button,props);}};
   if(name==='./native-panel')return {NativePanel:({children,header,onTitleClose})=>React.createElement('section',{'data-native-close':typeof onTitleClose==='function'},header,children)};
   if(name==='./replace-tool-mode')return {registerReplaceToolMode:()=>{}};
   if(name==='./prop-replacer')return {PropReplacerContent:()=>React.createElement('div',null,'Prop Replacer content'),ReplaceViewportHint:()=>null};
@@ -47,6 +47,11 @@ selectedTab='Tools';html=render();
 check(html.indexOf('Mixed copy')<html.indexOf('>Probability<')&&html.includes('aria-current="true"'),'Tools starts with asset and selected Probability');
 check(html.includes('Set to 100%')&&!html.includes('Asset Cleanup'),'Probability is open by default');
 check(html.includes('>Asset overview<'),'Tools offers the overview without replacing Probability');
+state.probability={revision:3,writable:true,foliage:2,props:9,values:[0,100],copied:0,replaceFoliage:4,replaceProps:10};
+html=render();
+check(html.includes('Copied: 0%')&&html.includes('Replace all (4)'),'Zero percent is a usable clipboard value and Replace all respects the type mask');
+state.probability.writable=false;
+check(/<button[^>]*disabled=""[^>]*>Replace all \(4\)<\/button>/.test(render()),'Read-only destination disables Replace all');
 selectedTool='overview';
 state.overview={name:'Mixed copy',type:'BuildingPrefab',thumbnail:'coui://test/asset.png',plotWidth:8,plotDepth:5,
  readOnly:true,locale:'en-US',localizationAvailable:true,translations:[{locale:'en-US',name:'Park',description:'A test park.'}],

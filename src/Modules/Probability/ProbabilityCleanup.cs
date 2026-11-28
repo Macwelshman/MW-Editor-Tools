@@ -15,7 +15,9 @@ namespace MW.EditorTools.Modules.Probability
         internal sealed class State
         {
             public string asset, status;
-            public int revision, foliage, props;
+            public int revision, foliage, props, replaceFoliage, replaceProps;
+            public int[] values;
+            public int? copied;
             public bool writable, canRestore;
         }
 
@@ -23,13 +25,14 @@ namespace MW.EditorTools.Modules.Probability
         {
             public ObjectSubObjectInfo Row;
             public ObjectPrefab Prefab;
-            public int Previous;
+            public int Previous, Applied;
         }
 
         private readonly World world;
         private readonly Dictionary<PrefabBase, Change[]> previous = new Dictionary<PrefabBase, Change[]>();
         private PrefabBase current;
         private int revision;
+        private int? copied;
         private string status;
         private static readonly MethodInfo RefreshSections = typeof(InspectorPanelSystem)
             .GetMethod("RefreshSections", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -45,9 +48,14 @@ namespace MW.EditorTools.Modules.Probability
                 status = null;
             }
             var rows = Source(asset);
-            var state = new State { asset = asset?.name, writable = ready && rows != null, revision = revision, status = status };
+            var state = new State { asset = asset?.name, writable = ready && rows != null && !asset.isReadOnly, revision = revision, status = status, copied = copied };
             if (rows == null) return state;
-            Count(rows, out state.foliage, out state.props);
+            var types = new Dictionary<ObjectPrefab, int>();
+            var supported = rows.Where(row => row != null && Kind(row, types) != 0).ToArray();
+            state.values = supported.Select(row => row.m_Probability).Where(value => value >= 0 && value <= 100).Distinct().OrderBy(value => value).ToArray();
+            Count(supported, types, 100, out state.foliage, out state.props);
+            if (copied.HasValue)
+                Count(supported, types, copied.Value, out state.replaceFoliage, out state.replaceProps);
             state.canRestore = state.writable && previous.TryGetValue(asset, out var changes) && CanRestore(rows, changes);
             return state;
         }
@@ -58,29 +66,43 @@ namespace MW.EditorTools.Modules.Probability
             {
                 var parts = command.Split('|');
                 var state = Read(asset, ready);
-                if (!state.writable || parts.Length < 2 || !int.TryParse(parts[1], out var requestedRevision) || requestedRevision != revision)
+                if (parts.Length < 2 || !int.TryParse(parts[1], out var requestedRevision) || requestedRevision != revision)
                     throw new InvalidOperationException("Select an editable asset and try again.");
 
-                var rows = Source(asset);
+                if (parts[0] == "probabilityCopy" && parts.Length == 3)
+                {
+                    if (!int.TryParse(parts[2], out var value) || state.values?.Contains(value) != true)
+                        throw new InvalidOperationException("Choose a probability from the selected asset.");
+                    copied = value;
+                    revision++;
+                    status = $"Copied {value}%.";
+                    return;
+                }
+                if (!state.writable)
+                    throw new InvalidOperationException("Select an editable asset and try again.");
+                var rows = Source(asset, editableOnly: true);
                 if (parts[0] == "probabilityRestore" && parts.Length == 2)
                 {
                     if (!state.canRestore)
-                        throw new InvalidOperationException("The changed placements no longer match the last cleanup.");
+                        throw new InvalidOperationException("The changed placements no longer match the last probability edit.");
                     var changes = previous[asset];
                     Write(asset, inspector, changes, restore: true);
                     previous.Remove(asset);
+                    revision++;
                     status = $"Restored {changes.Length} previous {(changes.Length == 1 ? "value" : "values")}.";
                     return;
                 }
 
-                if (parts[0] != "probabilityApply" || parts.Length != 4 ||
+                var applyingCopy = parts[0] == "probabilityReplaceAll";
+                if ((applyingCopy ? !copied.HasValue : parts[0] != "probabilityApply") || parts.Length != 4 ||
                     !int.TryParse(parts[2], out var mask) || mask < 1 || mask > 3 ||
                     !int.TryParse(parts[3], out var expected))
                     throw new InvalidOperationException("Choose an object type and try again.");
 
+                int applied = applyingCopy ? copied.Value : 100;
                 var types = new Dictionary<ObjectPrefab, int>();
-                var pending = rows.Where(row => row != null && row.m_Probability != 100 && (Kind(row, types) & mask) != 0)
-                    .Select(row => new Change { Row = row, Prefab = row.m_Object, Previous = row.m_Probability }).ToArray();
+                var pending = rows.Where(row => row != null && row.m_Probability != applied && (Kind(row, types) & mask) != 0)
+                    .Select(row => new Change { Row = row, Prefab = row.m_Object, Previous = row.m_Probability, Applied = applied }).ToArray();
                 if (pending.Length != expected)
                     throw new InvalidOperationException("The matching count changed. Review it and try again.");
                 if (pending.Length == 0) return;
@@ -89,7 +111,8 @@ namespace MW.EditorTools.Modules.Probability
 
                 Write(asset, inspector, pending, restore: false);
                 previous[asset] = pending;
-                status = $"Set {pending.Length} to 100%.";
+                revision++;
+                status = $"Set {pending.Length} {(pending.Length == 1 ? "placement" : "placements")} to {applied}%.";
             }
             catch (Exception error)
             {
@@ -98,21 +121,20 @@ namespace MW.EditorTools.Modules.Probability
             }
         }
 
-        private ObjectSubObjectInfo[] Source(PrefabBase asset)
+        private ObjectSubObjectInfo[] Source(PrefabBase asset, bool editableOnly = false)
         {
             var registry = world.GetExistingSystemManaged<PrefabSystem>();
-            if (asset == null || asset.isReadOnly || registry == null || !registry.TryGetEntity(asset, out var entity) ||
+            if (asset == null || (editableOnly && asset.isReadOnly) || registry == null || !registry.TryGetEntity(asset, out var entity) ||
                 !world.EntityManager.Exists(entity)) return null;
             return asset.GetComponent<ObjectSubObjects>()?.m_SubObjects;
         }
 
-        private void Count(ObjectSubObjectInfo[] rows, out int foliage, out int props)
+        private void Count(ObjectSubObjectInfo[] rows, Dictionary<ObjectPrefab, int> types, int target, out int foliage, out int props)
         {
             foliage = props = 0;
-            var types = new Dictionary<ObjectPrefab, int>();
             foreach (var row in rows)
             {
-                if (row == null || row.m_Probability == 100) continue;
+                if (row.m_Probability == target) continue;
                 var kind = Kind(row, types);
                 if (kind == 1) foliage++;
                 if (kind == 2) props++;
@@ -151,13 +173,13 @@ namespace MW.EditorTools.Modules.Probability
         }
 
         private static bool CanRestore(ObjectSubObjectInfo[] rows, Change[] changes) =>
-            changes.All(change => ReferenceEquals(change.Row.m_Object, change.Prefab) && change.Row.m_Probability == 100 &&
+            changes.All(change => ReferenceEquals(change.Row.m_Object, change.Prefab) && change.Row.m_Probability == change.Applied &&
                 rows.Count(row => ReferenceEquals(row, change.Row)) == 1);
 
         private void Write(PrefabBase asset, InspectorPanelSystem inspector, Change[] changes, bool restore)
         {
             var registry = world.GetExistingSystemManaged<PrefabSystem>();
-            foreach (var change in changes) change.Row.m_Probability = restore ? change.Previous : 100;
+            foreach (var change in changes) change.Row.m_Probability = restore ? change.Previous : change.Applied;
             try
             {
                 world.GetExistingSystemManaged<EditorErrorPanelSystem>()?.OnPrefabModified();
@@ -166,7 +188,7 @@ namespace MW.EditorTools.Modules.Probability
             }
             catch
             {
-                foreach (var change in changes) change.Row.m_Probability = restore ? 100 : change.Previous;
+                foreach (var change in changes) change.Row.m_Probability = restore ? change.Applied : change.Previous;
                 registry.UpdatePrefab(asset);
                 throw;
             }

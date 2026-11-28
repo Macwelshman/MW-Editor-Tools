@@ -39,6 +39,7 @@ export function ComponentsContent({activeTask,onTaskChange,fieldsOpen,onFieldsOp
   {state.hasAsset&&supportedRows.length>0&&<div className="mw-component-transfer-row">
    <strong>Copy</strong>
    <span className="mw-task-caption">{selected.length?`${selected.length} selected`:`${supportedRows.length} available`}</span>
+   {button("Select all",()=>command(`select|${state.selectionToken}|${supportedRows.join(",")}`),supportedRows.every(index=>selected.includes(index)))}
    {selected.length>0&&button("Fields",()=>setFieldPanel(!fieldPanel),false,fieldPanel,"",clipboardEmpty&&!fieldPanel,{"aria-expanded":fieldPanel,"aria-controls":"mw-copy-fields"})}
    {selected.length>0&&button("Copy all",()=>copy(supportedRows),false,false,"",clipboardEmpty)}
    {button(selected.length?"Copy selected":"Copy all",()=>copy(selected.length?selected:supportedRows),false,false,"",clipboardEmpty)}

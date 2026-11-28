@@ -1,4 +1,4 @@
-param([string]$ReleaseDirectory=(Join-Path $PSScriptRoot '../outputs/installer-0.4.287'))
+param([string]$ReleaseDirectory=(Join-Path $PSScriptRoot '../outputs/installer-0.4.291'))
 $ErrorActionPreference='Stop'
 $output=[IO.Path]::GetFullPath($ReleaseDirectory)
 $manifest=Join-Path $output 'payload.manifest'

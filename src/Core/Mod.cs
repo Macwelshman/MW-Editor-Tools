@@ -11,6 +11,7 @@ namespace MW.EditorTools
     {
         internal static readonly ILog Log = LogManager.GetLogger("MWEditorTools").SetShowsErrorsInUI(true);
         private ListRecovery recovery;
+        private Services.StickyAssetBrowser stickyAssetBrowser;
         private GameObject host; private MW.EditorTools.UI.EditorToolsUISystem ui;
         private MW.EditorTools.Modules.MultiSave.MultiSaveSystem multiSave;
         private MW.EditorTools.Modules.ColourVariations.MWUISystem colours;
@@ -39,6 +40,9 @@ namespace MW.EditorTools
                 host = new GameObject("MW Editor Tools — component confirmation");
                 UnityEngine.Object.DontDestroyOnLoad(host);
                 var settings = MW.EditorTools.Settings.EditorToolsSettings.Load();
+                if (typeof(Game.UI.Editor.PrefabToolPanelSystem).Module.ModuleVersionId == VerifiedGameBuild.Beta170Game)
+                    try { stickyAssetBrowser = new Services.StickyAssetBrowser(settings); }
+                    catch (Exception error) { Log.Warn("Sticky Browser unavailable: " + error.Message); }
                 MW.EditorTools.Settings.EnvironmentSettings environmentSettings = null;
                 try {
                     environmentSettings = MW.EditorTools.Settings.EnvironmentSettings.Load(this);
@@ -215,6 +219,7 @@ namespace MW.EditorTools
             var oldComponentTool=componentTool;componentTool=null;
             Cleanup(()=>{if(oldComponentTool!=null){oldComponentTool.Enabled=false;oldComponentTool.Release();}},"Component transfer");
             Cleanup(()=>nativeSurfaceBatchClick?.Dispose(),"native surface batch click");nativeSurfaceBatchClick=null;
+            Cleanup(()=>stickyAssetBrowser?.Dispose(),"Sticky Browser");stickyAssetBrowser=null;
             Cleanup(()=>replacementToolModes?.Dispose(),"replacement Tool Modes");replacementToolModes=null;
             var oldPropReplacer=propReplacer;propReplacer=null;
             Cleanup(()=>oldPropReplacer?.Release(),"Prop Replacer");

@@ -9,7 +9,7 @@
 .mwet-colors-resize-handle::after { content: ''; display: block; width: 12rem; height: 12rem; margin-left: 7rem; border-right: 3rem solid #a8bac6; border-bottom: 3rem solid #a8bac6; }
 .mwet-colors-actions { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: 5rem; }
 .mwet-colors-actions > * { margin-right: 8rem; }
-.mwet-placement-color-selection { display:flex; align-items:center; justify-content:space-between; margin-bottom:8rem; }
+.mwet-placement-color-selection { display:flex; align-items:center; margin-bottom:8rem; }
 .mwet-placement-color-name, .mwet-placement-color-copied { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .mwet-placement-color-variation { flex-shrink:0; margin-left:8rem; white-space:nowrap; }
 .mwet-colors-footer-actions { flex-wrap: nowrap; }
@@ -32,7 +32,7 @@
 .mwet-colors-collapse-arrow.mwet-colors-expanded { transform: rotate(45deg); }
 .mwet-colors-section-details { padding-top: 2rem; }
 .mwet-colors-loaded { min-height: 0; margin-top: 2rem; flex-shrink: 0; }
-.mwet-colors-loaded-scroll { height: 180rem; }
+.mwet-colors-loaded-scroll { height: 180rem; overflow-y:auto; }
 .mwet-colors-loaded-row { display: flex; align-items: center; padding: 3rem 0; min-height: 34rem; border-bottom: 1rem solid rgba(255,255,255,.10); }
 .mwet-colors-number { width: 25rem; font-size: var(--fontSizeS); opacity: .65; }
 .mwet-colors-color { display: flex; align-items: center; min-height: 27rem; }

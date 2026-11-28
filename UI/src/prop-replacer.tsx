@@ -36,7 +36,7 @@ export function PropReplacerContent(){
  return <div className="mw-replacer-body">
   <div className="mw-tools-context">{state.asset||"Select an asset in Object Info."}</div>
   {state.clickHint&&<div className="mw-task-caption" role="status">{state.clickHint}</div>}
-  {!state.clickHint&&(destination?<div className="mw-task-caption"><strong>Selected</strong> {destination}</div>:<div className="mw-task-caption">Select an element in the viewport or from the list.</div>)}
+  {!state.clickHint&&(destination?<div className="mw-task-caption"><strong>Selected</strong> {destination}</div>:<div className="mw-task-caption">Select an element in the viewport or use the replace tool in the browser.</div>)}
   {hasClipboard&&<div className="mw-task-caption">{state.clipboard}</div>}
   {state.pasteBlocked&&<div className="mw-tools-result" role="status">{state.pasteBlocked}</div>}
   {!state.clickHint&&(destination||hasClipboard)&&<div className="mw-tools-actions">

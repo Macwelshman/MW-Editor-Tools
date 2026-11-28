@@ -10,7 +10,7 @@ function load(file){if(cache[file])return cache[file];const out={};const code=ts
   if(name==='react')return hooks;
   if(name==='cs2/api')return{bindValue:(group,key)=>({group,key}),useValue:binding=>JSON.stringify(binding.group==='mwPropReplacer'?placement:state),trigger:(...args)=>calls.push(args)};
   if(name==='cs2/modding')return{getModule:()=>button};
-  if(name==='cs2/ui')return{Button:button,Scrollable:({children,...props})=>React.createElement('div',{className:props.className},children),Tooltip:({children})=>children};
+  if(name==='cs2/ui')return{Button:button,Dropdown:({children,content})=>React.createElement("div",null,children,content),DropdownToggle:button,DropdownItem:({onChange,children})=>button({onSelect:onChange,children}),Scrollable:()=>{throw Error("Native Scrollable is unavailable for palette lists");},Tooltip:({children})=>children};
   if(name==='./color-picker')return{ColorPicker:()=>React.createElement('div',null,'Picker')};
   if(name==='./palette')return load('palette.ts');if(name==='./native-panel')return load('native-panel.tsx');
   if(name==='./window.scss')return{};throw Error(name);
@@ -22,12 +22,15 @@ const render=()=>{effects=[];stringHook=0;return renderToStaticMarkup(React.crea
 let html=render();
 check(!html.includes('draggable-panel')&&!html.includes('launcher'),'Integrated content creates no second window or launcher');
 check(!html.includes('Colours follow the selected item automatically.')&&!html.includes('Use current selection')&&html.includes('Choose target mesh'),'Selection and multi-mesh choice retained');
+check(!html.includes('<select')&&html.includes('Second'),'Mesh selection uses the game dropdown');
+state.generated=0;render();handlers.Second();check(JSON.parse(calls.at(-1)[2]).index===1&&JSON.parse(calls.at(-1)[2]).action==='target','Mesh dropdown selects the requested mesh');
+state.generated=1;html=render();
 check(html.includes('Copy')&&html.includes('Paste')&&html.includes('Undo last edit'),'Copy paste and own edit Undo retained');
 check(html.includes('Channel 0')&&html.includes('Channel 1')&&html.includes('Channel 2')&&html.includes('#FF000080'),'All channel lists and alpha value retained');
 check(html.includes('Previous group')&&html.includes('Next group')&&html.includes('>Replace</button>')&&html.includes('>Append</button>')&&(html.match(/role="checkbox"/g)||[]).length===2,'Group and append controls retained');
 check(html.includes('1 generated · 1 total after applying'),'Combination summary retained');
 state={...state,readOnly:true};html=render();
-check(html.includes('READ ONLY')&&html.includes('Make an editable copy to change.')&&!html.includes('Apply combinations')&&!html.includes('Undo last edit'),'Read-only targets show the notice in place of Apply and Undo');
+check(html.includes('READ ONLY')&&html.includes('Make an editable copy to change.')&&!html.includes('Variation group')&&!html.includes('Generate combinations')&&!html.includes('Apply combinations')&&!html.includes('Undo last edit')&&html.includes('Copy settings'),'Read-only targets hide the Variation group and retain Copy settings');
 state={...state,readOnly:false};html=render();
 handlers['Generate combinations']();const preview=JSON.parse(calls.at(-1)[2]);
 check(calls.at(-1)[0]==='mwEditorToolsColors'&&preview.action==='preview'&&preview.pairs===state.pairs&&preview.channel2===state.channel2,'Distinct binding sends complete paired palette');

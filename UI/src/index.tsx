@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {bindValue, trigger, useValue} from "cs2/api";
 import {ModRegistrar, getModule} from "cs2/modding";
-import {Button, Tooltip} from "cs2/ui";
+import {Button, Dropdown, DropdownItem, DropdownToggle, Tooltip} from "cs2/ui";
 import {NativePanel} from "./native-panel";
 import {registerWorkspaceSaveAll} from "./multi-save";
 import {ColourVariationsContent} from "./colours/window";
@@ -22,7 +22,7 @@ const width = bindValue<number>("editorHierarchy","width",500);
 const command = (value:string) => trigger("mwEditorTools","command",value);
 const shortcutLabel = (mask:number,key:string) => [mask&1?"Ctrl":"",mask&2?"Shift":"",mask&4?"Alt":"",mask&8?"Windows":"",key].filter(Boolean).join("+");
 const tabs = ["Replace","Components","Colors","Tools"];
-type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;writable:boolean;canRestore:boolean};
+type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;replaceFoliage:number;replaceProps:number;values?:number[];copied?:number|null;writable:boolean;canRestore:boolean};
 
 type ToolSection = "probability"|"overview";
 type OverviewState = {
@@ -121,6 +121,7 @@ function OverviewContent({state,onColours}: {state?:OverviewState;onColours:()=>
 
 function ProbabilityContent({state}: {state?:ProbabilityState}) {
     const [types,setTypes] = useState(1);
+    const [chosen,setChosen] = useState<number>();
     useEffect(() => {
         command("probabilityOpen");
         return () => command("probabilityClose");
@@ -128,7 +129,19 @@ function ProbabilityContent({state}: {state?:ProbabilityState}) {
     const theme = getModule("game-ui/editor/themes/editor-button.module.scss","classes");
     const classes = getModule("game-ui/editor/widgets/button/button.module.scss","classes");
     const count = !state ? 0 : ((types&1) ? state.foliage : 0) + ((types&2) ? state.props : 0);
-    return <div className="mw-task-card">
+    const values = state?.values ?? [];
+    const value = chosen !== undefined && values.includes(chosen) ? chosen : values[0];
+    const replaceCount = !state ? 0 : ((types&1) ? state.replaceFoliage : 0) + ((types&2) ? state.replaceProps : 0);
+    return <div className="mw-task-card mw-probability-card">
+            <div className="mw-tools-actions mw-probability-copy-row">
+                {values.length>0&&<Dropdown theme={{dropdownPopup:"mw-targeting-popup",dropdownMenu:"mw-targeting-menu",scrollable:"mw-targeting-menu-scroll",dropdownItem:"mw-targeting-item"}}
+                    content={values.map(option=><DropdownItem key={option} value={option} selected={option===value} onChange={setChosen}>{`${option}%`}</DropdownItem>)}>
+                    <DropdownToggle className="mw-targeting-dropdown" aria-label="Probability to copy">{`${value}%`}</DropdownToggle>
+                </Dropdown>}
+                <Button className={classes.button} theme={theme} disabled={value===undefined}
+                    onSelect={()=>command(`probabilityCopy|${state!.revision}|${value}`)}>Copy</Button>
+                {state?.copied!=null&&<span className="mw-task-caption mw-probability-copied">{`Copied: ${state.copied}%`}</span>}
+            </div>
             <div className="mw-probability-types" role="group" aria-label="Object types">
                 {[[1,"Foliage"],[2,"Props"]].map(([value,label])=>{
                     const flag=Number(value), checked=(types&flag)!==0;
@@ -141,6 +154,8 @@ function ProbabilityContent({state}: {state?:ProbabilityState}) {
             <div className="mw-tools-actions">
                 <Button className={classes.button} theme={theme} data-primary={true}
                     disabled={!state?.writable||count===0} onSelect={()=>command(`probabilityApply|${state!.revision}|${types}|${count}`)}>Set to 100%</Button>
+                <Button className={classes.button} theme={theme} disabled={!state?.writable||replaceCount===0}
+                    onSelect={()=>command(`probabilityReplaceAll|${state!.revision}|${types}|${replaceCount}`)}>Replace all{replaceCount>0?` (${replaceCount})`:""}</Button>
                 <Button className={classes.button} theme={theme} disabled={!state?.canRestore}
                     onSelect={()=>command(`probabilityRestore|${state!.revision}`)}>Restore previous values</Button>
             </div>
@@ -171,7 +186,7 @@ function Launcher() {
                     if (element.contains(button)) return false;
                     // This existing MW launcher already yields to other icons.
                     // Give it a stable priority to prevent both icons trading slots.
-                    if (button.closest('.mw-component-launcher-slot')) return false;
+                    if (button.closest('.mw-component-launcher-slot, .mw-tools-panel')) return false;
                     const style = window.getComputedStyle(button);
                     return style.display !== "none" && style.visibility !== "hidden" && style.visibility !== "collapse";
                 }).map(button => button.getBoundingClientRect());

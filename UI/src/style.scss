@@ -64,14 +64,15 @@
 .mw-pack-editor label { display:flex; flex-direction:column; margin:8rem 0; }
 .mw-pack-editor input { color:#fff; background:#20262b; border:1rem solid #647482; padding:6rem; }
 .mw-pack-inputs { display:flex; gap:12rem; }
-.mw-pack-list { max-height:230rem; overflow-y:auto; }
+.mw-pack-list { max-height:230rem; }
 .mw-pack-list button { width:100%; text-align:left; }
+.mw-pack-priority { white-space:nowrap; }
 .mw-pack-preview { display:block; width:100%; font-size:var(--fontSizeS); margin-top:10rem; background-color:#20262b; }
 .mw-pack-preview-row { display:flex; flex-direction:row; align-items:center; width:100%; min-height:34rem; border-bottom:1rem solid #52616b; }
 .mw-pack-preview-header { background-color:#344b59; font-weight:bold; }
 .mw-pack-preview-name { display:block; flex:1 1 0; min-width:0; padding:7rem 10rem; overflow-wrap:normal; }
 .mw-pack-preview-value { display:block; flex:0 0 105rem; width:105rem; box-sizing:border-box; padding:7rem 10rem; text-align:right; white-space:nowrap; }
-.mw-pack-preview-scroll { display:block; max-height:320rem; overflow-y:auto; }
+.mw-pack-preview-scroll { max-height:320rem; }
 .mw-pack-pagination { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:8rem 0; color:#bdcbd5; }
 .mw-pack-pagination > span { display:block; }
 .mw-component-tasks { display:flex; flex-wrap:wrap; gap:6rem; margin:0 0 12rem; padding-bottom:10rem; border-bottom:1rem solid #647482; }
@@ -188,3 +189,7 @@
 
 
 .mw-probability-count { white-space:nowrap; }
+.mw-probability-card .mw-tools-actions > * { flex-shrink:0; white-space:nowrap; }
+
+.mw-probability-copy-row { align-items:center; }
+.mw-probability-copied { margin-left:6rem; }

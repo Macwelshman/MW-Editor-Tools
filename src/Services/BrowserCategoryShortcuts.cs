@@ -9,12 +9,14 @@ namespace MW.EditorTools.Services
     // Only navigation; use the live menu's underlying indices and native callback.
     internal sealed class BrowserCategoryShortcuts
     {
-        private static readonly FieldInfo MenuField=typeof(PrefabToolPanelSystem).GetField("m_CategoryMenu",BindingFlags.Instance|BindingFlags.NonPublic);
+        internal static readonly FieldInfo MenuField=typeof(PrefabToolPanelSystem).GetField("m_CategoryMenu",BindingFlags.Instance|BindingFlags.NonPublic);
         private string category;
         private int requestedFrame, openedFrame=-1;
         private bool stopped;
         internal void Cancel(){category=null;openedFrame=-1;}
-        internal void Request(string id,int frame){if(!stopped&&category==null){category=id;requestedFrame=frame;openedFrame=-1;}}
+        internal void Request(string id,int frame){if(!stopped&&category==null){category=id=="Lights"?"Effects/Lights":id;requestedFrame=frame;openedFrame=-1;}}
+        internal static bool IsAncestor(string path,string descendant) =>
+            !string.IsNullOrEmpty(path) && descendant.StartsWith(path+"/",StringComparison.Ordinal);
         internal void Update(World world,int frame,bool allowed)
         {
             if(category==null)return;
@@ -45,6 +47,8 @@ namespace MW.EditorTools.Services
                 }
                 var id=category;Cancel();
                 menu.SetItemSelected(matches[0],true);
+                for(int i=0;i<matches[0];i++)
+                    if(IsAncestor(items[i].m_Data?.path,id))menu.SetItemExpanded(i,true);
                 menu.SetItemExpanded(matches[0],true);
                 EditorAssetCategory selected;
                 if(!menu.GetSelectedItem(out selected)||selected?.path!=id)throw new InvalidOperationException("Native browser did not retain category "+id);

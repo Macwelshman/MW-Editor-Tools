@@ -1,10 +1,16 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const React=require('../UI/node_modules/react'),ts=require('../UI/node_modules/typescript');
-let state={available:true,visible:false},sent=[];
-const react={...React,useRef:()=>({current:null}),useState:v=>[v,()=>{}],useLayoutEffect:()=>{}};
+let state={available:true,visible:false},sent=[],effect,scheduled,offset;
+const own={left:520,right:576,top:65,bottom:121,width:56,height:56};
+const overlappingButton={closest:selector=>selector.includes('.mw-tools-panel'),getBoundingClientRect:()=>own};
+const win={requestAnimationFrame:fn=>{scheduled=fn;return 1;},setInterval:()=>1,addEventListener:()=>{},getComputedStyle:()=>({})};
+const react={...React,useRef:v=>({current:v===null?{getBoundingClientRect:()=>own,contains:()=>false}:v}),useState:v=>[v,next=>{offset=next;}],useLayoutEffect:fn=>{effect=fn;}};
 const out={},components=[];
 const code=ts.transpileModule(fs.readFileSync('UI/src/index.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
-vm.runInNewContext(code,{exports:out,require:name=>{
+vm.runInNewContext(code,{window:win,document:{querySelectorAll:()=>[overlappingButton]},exports:out,require:name=>{
+  if(name==='./replace-tool-mode')return {registerReplaceToolMode:()=>{}};
+  if(name==='./editor-tools-state')return {editorToolsState:'state'};
+  if(name==='./launcher-position')return {launcherLeft:(base,_own,neighbors)=>neighbors.length?base+56:base};
   if(name==='./multi-save')return {registerWorkspaceSaveAll:()=>{}};
   if(name==='./viewport-row-highlight')return {registerViewportRowHighlight:()=>{}};
   if(name==='./component-headings')return {registerComponentHeadings:()=>{}};
@@ -27,5 +33,7 @@ button=tree.props.children.props.children;
 assert.equal(button.props['aria-expanded'],true);
 assert.equal(button.props.selected,true);
 button.props.onSelect();assert.equal(sent.pop(),'close');
+effect();scheduled();
+assert.equal(offset,undefined,'Buttons in the overlapping mod window do not move the launcher');
 state.available=false;assert.equal(render(),null,'No editor launcher outside supported context');
 console.log('PASS: launcher visibility, transparent button, anchor and open/close dispatch.');

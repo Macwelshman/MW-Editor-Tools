@@ -10,12 +10,17 @@ t.activeTool=new(){id="PrefabTool"};p.activePanel=null;s.Request("Props",70);s.U
 var (s2,w2,m2,t2,p2)=Setup();m2.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Props"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Props"}}};s2.Request("Props",1);s2.Update(w2,2,true);s2.Update(w2,4,true);Check(m2.Selections==0,"ambiguous category refused");
 m2.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Props",path="Buildings/Props"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Props",path="Props"}}};s2.Request("Props",5);s2.Update(w2,6,true);s2.Update(w2,8,true);Check(m2.Selected==1&&m2.Selections==1,"duplicate leaf name selects full root path");m2.Selections=0;
 m2.Throw=true;m2.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Props"}}};s2.Request("Props",10);s2.Update(w2,11,true);s2.Update(w2,13,true);m2.Throw=false;s2.Request("Props",20);s2.Update(w2,21,true);s2.Update(w2,23,true);Check(m2.Selections==0,"native failure stops further dispatch this session");
+var (s3,w3,m3,t3,p3)=Setup();
+m3.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Effects"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Lights",path="Effects/Lights"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Lights",path="Subscribed/Lights"}}};
+s3.Request("Lights",1);s3.Update(w3,2,true);s3.Update(w3,4,true);
+Check(m3.Selected==1&&m3.ExpansionCalls.Contains(0),"Lights selects the native Effects subsection and opens its parent");
+Check(BrowserCategoryShortcuts.IsAncestor("Props/Nature","Props/Nature/Bushes")&&!BrowserCategoryShortcuts.IsAncestor("Props/Nature","Props/NatureOther/Bushes"),"subsection ancestor checks full segments");
 Console.WriteLine("Browser shortcuts: "+checks+" assertions passed; native runtime acceptance pending.");}}
 namespace Unity.Entities {public class World{Dictionary<Type,object> systems=new();public void Add<T>(T x)=>systems[typeof(T)]=x;public T GetExistingSystemManaged<T>()where T:class=>systems.TryGetValue(typeof(T),out var x)?(T)x:null;}}
 namespace Game.UI.Editor {
 public class EditorAssetCategory {public string id;private string fullPath;public string path{get=>fullPath??id;set=>fullPath=value;}}
 public struct HierarchyItem<T>{public T m_Data;}
-public class HierarchyMenu<T>{public IEnumerable<HierarchyItem<T>> items=Array.Empty<HierarchyItem<T>>();public int Selections,Selected=-1,Expanded=-1;public bool Throw;public void SetItemSelected(int i,bool v){if(Throw)throw new Exception("native failure");Selections++;Selected=i;}public void SetItemExpanded(int i,bool v){Expanded=i;}public bool GetSelectedItem(out T selected){selected=System.Linq.Enumerable.ElementAt(items,Selected).m_Data;return true;}}
+public class HierarchyMenu<T>{public IEnumerable<HierarchyItem<T>> items=Array.Empty<HierarchyItem<T>>();public int Selections,Selected=-1,Expanded=-1;public readonly List<int> ExpansionCalls=new();public bool Throw;public void SetItemSelected(int i,bool v){if(Throw)throw new Exception("native failure");Selections++;Selected=i;}public void SetItemExpanded(int i,bool v){Expanded=i;ExpansionCalls.Add(i);}public bool GetSelectedItem(out T selected){selected=System.Linq.Enumerable.ElementAt(items,Selected).m_Data;return true;}}
 public class PrefabToolPanelSystem {private HierarchyMenu<EditorAssetCategory> m_CategoryMenu;public PrefabToolPanelSystem(HierarchyMenu<EditorAssetCategory> m){m_CategoryMenu=m;}}
 public class EditorPanelUISystem {public object activePanel;}
 public class Tool{public string id;private string fullPath;public string path{get=>fullPath??id;set=>fullPath=value;}}

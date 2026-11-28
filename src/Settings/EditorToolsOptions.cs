@@ -18,6 +18,7 @@ namespace MW.EditorTools.Settings
     [SettingsUIKeyboardAction("BrowserAreas", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserEffects", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserSurfaces", ActionType.Button)]
+    [SettingsUIKeyboardAction("BrowserLights", ActionType.Button)]
     [SettingsUITabOrder("KeyboardShortcuts", "Tools", "Environment")]
     [SettingsUIGroupOrder("Interface", "RecoveryShortcuts", "Browser", "Recovery", "Window", "EnvironmentToggle", "Preset")]
     [SettingsUIShowGroupName("Interface", "RecoveryShortcuts", "Browser", "Recovery", "Window", "Preset")]
@@ -31,7 +32,7 @@ namespace MW.EditorTools.Settings
         private readonly ProxyBinding[] browserTemplates;
         internal const string Help = "Undo the last supported action with Ctrl+Z. Apply saves edited options.";
         internal EditorToolsOptions(IMod mod, EditorToolsSettings settings, ListRecovery history, Action reset, EnvironmentSettings preset = null) : base(mod)
-        { current = settings; recovery = history; resetPosition = reset; environment = preset; hideUITemplate = HideUIShortcut.WithModifiers(UndoShortcut.modifiers); undoTemplate = UndoShortcut; redoTemplate = RedoShortcut; browserTemplates=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut}; ReadCurrent(); }
+        { current = settings; recovery = history; resetPosition = reset; environment = preset; hideUITemplate = HideUIShortcut.WithModifiers(UndoShortcut.modifiers); undoTemplate = UndoShortcut; redoTemplate = RedoShortcut; browserTemplates=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut}; ReadCurrent(); }
         [SettingsUISection("KeyboardShortcuts", "Interface")] public bool EnableHideUIShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Interface"), SettingsUIKeyboardBinding(BindingKeyboard.Backquote, "HideUI")]
         public ProxyBinding HideUIShortcut { get; set; }
@@ -49,6 +50,7 @@ namespace MW.EditorTools.Settings
         public ProxyBinding UndoShortcut { get; set; }
         [SettingsUIHidden, SettingsUIKeyboardBinding(BindingKeyboard.Z, "Redo", ctrl: true, shift: true)]
         public ProxyBinding RedoShortcut { get; set; }
+        [SettingsUISection("Tools", "Browser")] public bool StickyBrowser { get; set; }
         [SettingsUISection("Tools", "Window"), SettingsUIButton] public bool ApplyChanges { set { Commit(); } }
         [SettingsUIHidden]
         public string Guidance => Help;
@@ -67,8 +69,10 @@ namespace MW.EditorTools.Settings
         public ProxyBinding EffectsShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Browser"), SettingsUIKeyboardBinding(BindingKeyboard.S, "BrowserSurfaces", alt: true)]
         public ProxyBinding SurfacesShortcut { get; set; }
+        [SettingsUISection("KeyboardShortcuts", "Browser"), SettingsUIKeyboardBinding(BindingKeyboard.L, "BrowserLights", alt: true)]
+        public ProxyBinding LightsShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Browser"), SettingsUIButton] public bool ApplyBrowserChanges { set { Commit(); } }
-        [SettingsUIHidden] public string BrowserGuidance => "Alt+B Buildings · Alt+D Props · Alt+F Foliage · Alt+A Areas · Alt+E Effects · Alt+S Surfaces.";
+        [SettingsUIHidden] public string BrowserGuidance => "Alt+B Buildings · Alt+D Props · Alt+F Foliage · Alt+A Areas · Alt+E Effects · Alt+S Surfaces · Alt+L Lights.";
         [SettingsUIHidden] public bool EnvironmentUnavailable => environment == null;
         [SettingsUIHidden] public bool EnvironmentControlsDisabled => EnvironmentUnavailable || !EnableEnvironment;
         [SettingsUISection("Environment", "EnvironmentToggle"), SettingsUIDisableByCondition(typeof(EditorToolsOptions), nameof(EnvironmentUnavailable))]
@@ -93,12 +97,14 @@ namespace MW.EditorTools.Settings
             EnableHideUIShortcut=current.hideUIShortcut;
             HideUIShortcut=NativeShortcutCodec.Restore(hideUITemplate,current.hideUIKey,current.hideUIModifiers);
             EnableBrowserShortcuts=current.browserShortcuts;
+            StickyBrowser=current.stickyBrowser;
             BuildingsShortcut=NativeShortcutCodec.Restore(browserTemplates[0],current.BrowserKey(0),current.BrowserModifiers(0));
             PropsShortcut=NativeShortcutCodec.Restore(browserTemplates[1],current.BrowserKey(1),current.BrowserModifiers(1));
             FoliageShortcut=NativeShortcutCodec.Restore(browserTemplates[2],current.BrowserKey(2),current.BrowserModifiers(2));
             AreasShortcut=NativeShortcutCodec.Restore(browserTemplates[3],current.BrowserKey(3),current.BrowserModifiers(3));
             EffectsShortcut=NativeShortcutCodec.Restore(browserTemplates[4],current.BrowserKey(4),current.BrowserModifiers(4));
             SurfacesShortcut=NativeShortcutCodec.Restore(browserTemplates[5],current.BrowserKey(5),current.BrowserModifiers(5));
+            LightsShortcut=NativeShortcutCodec.Restore(browserTemplates[6],current.BrowserKey(6),current.BrowserModifiers(6));
             EnableShortcuts = current.shortcuts;
             ConfirmDeletion=current.confirmation;EnableRecovery=current.recovery;InspectorControls=current.inspectorControls;
             HistoryLimit = current.historyDepth.ToString(CultureInfo.InvariantCulture);
@@ -125,7 +131,8 @@ namespace MW.EditorTools.Settings
             current.hideUIShortcut=EnableHideUIShortcut;
             if(NativeShortcutCodec.TryRead(HideUIShortcut,out key,out mask,true)){current.hideUIKey=key;current.hideUIModifiers=mask;}
             current.browserShortcuts=EnableBrowserShortcuts;
-            var browserBindings=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut};
+            current.stickyBrowser=StickyBrowser;
+            var browserBindings=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut};
             for(int i=0;i<browserBindings.Length;i++) if(NativeShortcutCodec.TryRead(browserBindings[i],out key,out mask)) current.SetBrowserShortcut(i,key,mask);
             current.Save();
             if(environment!=null) {
@@ -139,9 +146,9 @@ namespace MW.EditorTools.Settings
             base.Apply();
         }
         public override void SetDefaults()
-        { EnableBrowserShortcuts=false;EnableHideUIShortcut=true;
+        { EnableBrowserShortcuts=false;StickyBrowser=false;EnableHideUIShortcut=true;
             if(current!=null)HideUIShortcut=NativeShortcutCodec.Restore(hideUITemplate,"BACKQUOTE",0);
-            if(browserTemplates!=null) {BuildingsShortcut=NativeShortcutCodec.Restore(browserTemplates[0],"B",4);PropsShortcut=NativeShortcutCodec.Restore(browserTemplates[1],"D",4);FoliageShortcut=NativeShortcutCodec.Restore(browserTemplates[2],"F",4);AreasShortcut=NativeShortcutCodec.Restore(browserTemplates[3],"A",4);EffectsShortcut=NativeShortcutCodec.Restore(browserTemplates[4],"E",4);SurfacesShortcut=NativeShortcutCodec.Restore(browserTemplates[5],"S",4);}
+            if(browserTemplates!=null) {BuildingsShortcut=NativeShortcutCodec.Restore(browserTemplates[0],"B",4);PropsShortcut=NativeShortcutCodec.Restore(browserTemplates[1],"D",4);FoliageShortcut=NativeShortcutCodec.Restore(browserTemplates[2],"F",4);AreasShortcut=NativeShortcutCodec.Restore(browserTemplates[3],"A",4);EffectsShortcut=NativeShortcutCodec.Restore(browserTemplates[4],"E",4);SurfacesShortcut=NativeShortcutCodec.Restore(browserTemplates[5],"S",4);LightsShortcut=NativeShortcutCodec.Restore(browserTemplates[6],"L",4);}
             EnableShortcuts = true; ConfirmDeletion=true;EnableRecovery=true;InspectorControls=true;HistoryLimit = "20";
             EnableEnvironment=true;EnvironmentHour=EnvironmentSettings.DefaultHour;EnvironmentDayOfYear=EnvironmentSettings.DefaultDayOfYear;
             EnvironmentPrecipitation=EnvironmentSettings.DefaultPrecipitation;EnvironmentCloudCoverage=EnvironmentSettings.DefaultCloudCoverage;EnvironmentSnow=false;
@@ -209,6 +216,8 @@ namespace MW.EditorTools.Settings
             entries[options.GetOptionLabelLocaleID(nameof(options.ApplyEnvironmentChanges))]="Apply changes";
             entries[options.GetOptionDescLocaleID(nameof(options.ApplyEnvironmentChanges))]="Save edited options from all tabs; environment settings apply on the next editor load.";
             entries[options.GetOptionGroupLocaleID("Browser")]="Browser shortcuts";
+            entries[options.GetOptionLabelLocaleID(nameof(options.StickyBrowser))]="Sticky Browser";
+            entries[options.GetOptionDescLocaleID(nameof(options.StickyBrowser))]="Remember the selected category and expanded sections when you close and reopen the Asset Browser during this editor session.";
             entries[options.GetOptionLabelLocaleID(nameof(options.EnableBrowserShortcuts))]="Enable browser shortcuts";
             entries[options.GetOptionDescLocaleID(nameof(options.EnableBrowserShortcuts))]="Open browser categories using the shortcuts below.";
             entries[options.GetOptionLabelLocaleID(nameof(options.BrowserGuidance))]=options.BrowserGuidance;
@@ -233,6 +242,9 @@ namespace MW.EditorTools.Settings
             entries[options.GetOptionLabelLocaleID(nameof(options.SurfacesShortcut))]="Surfaces";
             entries[options.GetOptionDescLocaleID(nameof(options.SurfacesShortcut))]="Open Surfaces in the browser.";
             entries[options.GetBindingKeyLocaleID("BrowserSurfaces")]="Browser: Surfaces";
+            entries[options.GetOptionLabelLocaleID(nameof(options.LightsShortcut))]="Lights";
+            entries[options.GetOptionDescLocaleID(nameof(options.LightsShortcut))]="Open Effects → Lights in the Asset Browser. Default: Alt+L.";
+            entries[options.GetBindingKeyLocaleID("BrowserLights")]="Browser: Lights";
             return entries;
         }
         public void Unload() { }
