@@ -34,7 +34,7 @@ Use an editable copy when trying a batch operation. General Undo and Redo are di
 2. Under **Tool Mode**, click **Replace**. Hover the existing element in the viewport and check the replacement hint.
 3. **Click** to replace one placement. **Shift-click** to replace all compatible placements of the hovered element on that asset. Press **Escape** to exit Replace mode.
 
-![Replace is active. Its blue icon is at the far right of the Tool Mode row.](screenshots/native-tool-modes.png)
+![The yellow outline marks the Replace button at the far right of the Tool Mode row.](screenshots/native-tool-modes.png)
 
 Surface replacement needs a unique match between the live surface and its source boundary. The tool blocks the swap when it cannot find that match.
 
@@ -61,7 +61,7 @@ Surface replacement needs a unique match between the live surface and its source
 
 End-to-End fits whole pieces along a straight line using the prop geometry. It places them edge-to-edge without stretching or adding a partial piece. The last whole piece can leave unused space at the line end. Ordinary spacing and curved placement use their usual tools. If End-to-End is unavailable, check that a prop is selected in the Props browser and straight Line mode is active.
 
-![Straight Line is active. End-to-End is the rightmost icon in the Snapping row.](screenshots/end-to-end.png)
+![Straight Line is active. The yellow outline marks End-to-End, the second button from the left in the Snapping row.](screenshots/end-to-end.png)
 
 ## Components
 
