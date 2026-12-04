@@ -10,7 +10,7 @@ Close Cities: Skylines II before installing a package. The Windows installer bac
 
 - **End-to-End snapping** fits whole fence pieces along straight Line Tool placements from the Props browser. It leaves ordinary spacing and curved placement to the native tools.
 - **Probability** can set bound foliage or prop placement probability on the selected asset. **Preserve Age on All Foliage** enables the age-preservation setting for eligible foliage in that asset.
-- **Replace** provides bound-element targeting, Object Info row reveal, copying, replacement search and native viewport placement.
+- **Replace** swaps eligible bound elements. Choose a replacement in the browser and activate **Replace** under **Tool Mode**. Click for one placement or Shift-click for all compatible matches on the current asset. [Replace instructions and screenshots](docs/USER_MANUAL.md#replace-and-viewport-targeting)
 - **Components** offers field-selective copy and paste, localization and Pack priorities. Preview proposed priority values in the **New** column before applying them.
 - **Colors** edits palettes, generates variation combinations and transfers color settings.
 - **Tools** includes Probability and Asset overview. The workspace **Save All** control saves eligible unlocked assets and reports the results.

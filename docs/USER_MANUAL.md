@@ -28,6 +28,16 @@ Use an editable copy when trying a batch operation. General Undo and Redo are di
 
 ## Replace and viewport targeting
 
+### Replace in the viewport
+
+1. Inspect the editable asset you want to change. In the browser, choose the prop or other supported element you want to place **as the replacement**.
+2. Under **Tool Mode**, click **Replace**. Hover the existing element in the viewport and check the replacement hint.
+3. **Click** to replace one placement. **Shift-click** to replace all compatible placements of the hovered element on that asset. Press **Escape** to exit Replace mode.
+
+![Replace is active. Its blue icon is at the far right of the Tool Mode row.](screenshots/native-tool-modes.png)
+
+Surface replacement needs a unique match between the live surface and its source boundary. The tool blocks the swap when it cannot find that match.
+
 ### Replace with a copied element
 
 1. Hover a bound element for a gold outline and click to select it in cyan. The tool reveals its row in **Object Info** when it finds a match.
@@ -43,8 +53,6 @@ Use an editable copy when trying a batch operation. General Undo and Redo are di
 
 ![Choose replacement opens the search field beneath the selected destination.](screenshots/replacement-search.png)
 
-Surface replacement needs a unique match between the live surface and its source boundary. The tool blocks the swap when it cannot find that match.
-
 ## Straight fences with End-to-End
 
 1. Open the **Props** browser and choose a fence piece.
@@ -52,8 +60,6 @@ Surface replacement needs a unique match between the live surface and its source
 3. Turn on the **End-to-End** icon under **Snapping**, then draw the line.
 
 End-to-End fits whole pieces along a straight line using the prop geometry. It places them edge-to-edge without stretching or adding a partial piece. The last whole piece can leave unused space at the line end. Ordinary spacing and curved placement use their usual tools. If End-to-End is unavailable, check that a prop is selected in the Props browser and straight Line mode is active.
-
-![Native placement controls before switching to straight Line mode.](screenshots/native-tool-modes.png)
 
 ![Straight Line is active. End-to-End is the rightmost icon in the Snapping row.](screenshots/end-to-end.png)
 
