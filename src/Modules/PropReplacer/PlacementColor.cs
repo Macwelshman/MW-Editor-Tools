@@ -40,7 +40,7 @@ namespace MW.EditorTools.Modules.PropReplacer
                 placementColorStatus="";
             }
             bool compatible=ReferenceEquals(placement.m_Object,placementColorSource)&&PasteBlockReason.Length==0&&
-                !FoliageFailedFor(nativeRow.Root)&&!FoliageReplacementPending&&CanRecordUndo?.Invoke()==true;
+                !FoliageFailedFor(nativeRow.Root)&&!FoliageReplacementPending&&ReplacementHistoryReady;
             state.placementColor=true;
             state.placementColorNumber=placement.m_ColorVariation;
             state.placementColorRevision=placementColorRevision;
@@ -81,8 +81,8 @@ namespace MW.EditorTools.Modules.PropReplacer
 
         private void ApplyPlacementColor(Row row,bool batch)
         {
-            if(PasteBlockReason.Length>0||FoliageFailedFor(row.Root)||FoliageReplacementPending||CanRecordUndo?.Invoke()!=true||RecordUndo==null)
-                throw new InvalidOperationException("Finish the current edit and enable Undo before changing the variation.");
+            if(PasteBlockReason.Length>0||FoliageFailedFor(row.Root)||FoliageReplacementPending||!ReplacementHistoryReady)
+                throw new InvalidOperationException("Finish pending editor operations before changing the placement variation.");
             var before=PrefabSnapshot.Take(row.ListField.GetValue(row.Owner));
             var rows=(ObjectSubObjectInfo[])before.Materialize();
             var changed=0;
@@ -100,6 +100,12 @@ namespace MW.EditorTools.Modules.PropReplacer
             var selected=context.Asset;
             BeforeWrite?.Invoke();
             WritePlacementColors(row,after,before);
+            if(RecordUndo!=null)RecordPlacementColor(row,before,after,prefab,selected);
+            placementColorStatus=changed==1?"Updated one placement.":$"Updated {changed} placements.";
+        }
+
+        private void RecordPlacementColor(Row row,PrefabSnapshot before,PrefabSnapshot after,PrefabBase prefab,PrefabBase selected)
+        {
             var captured=ReplacementGuards(row);
             Func<bool> valid=()=>context?.EditorAvailable==true&&(context.Asset==null||ReferenceEquals(context.Asset,selected)||
                 ReferenceEquals(context.Asset,row.Root)||ReferenceEquals(context.Asset,prefab));
@@ -110,7 +116,6 @@ namespace MW.EditorTools.Modules.PropReplacer
                 WritePlacementColors(row,before,after);
                 return true;
             },valid));
-            placementColorStatus=changed==1?"Updated one placement.":$"Updated {changed} placements.";
         }
 
         private void WritePlacementColors(Row row,PrefabSnapshot desired,PrefabSnapshot rollback)

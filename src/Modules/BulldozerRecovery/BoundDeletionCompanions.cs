@@ -9,7 +9,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private sealed class BoundCompanions {
             internal Entity Owner,OwnerPrefab;
             internal Dictionary<Entity,AreaCompanionNetwork> AreaLanes=new Dictionary<Entity,AreaCompanionNetwork>();
-            internal AreaImage[] Areas;
+            internal AreaImage[] Areas,NativeAreas;
             internal AreaCompanionEffect[] Effects;
             internal AreaCompanionNetwork Network;
             internal Game.Objects.Transform Transform;
@@ -34,18 +34,25 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(image.Weight>250000)throw new NotSupportedException("Bound companion snapshot exceeds budget.");
             return image;
         }
-        private bool BoundCompanionsMap(BoundCompanions expected,BoundCompanions actual,Entity owner,out Dictionary<Entity,Entity> map,PrefabBase asset,bool seeds=true){
+        private bool BoundCompanionsMap(BoundCompanions expected,BoundCompanions actual,Entity owner,out Dictionary<Entity,Entity> map,PrefabBase asset,bool seeds=true,Payload areaPayload=null,bool nativeAreaDeletion=false){
             map=null;
-            bool valid=expected!=null&&actual!=null&&expected.Owner==owner&&actual.Owner==owner&&expected.OwnerPrefab!=Entity.Null&&actual.OwnerPrefab!=Entity.Null&&OwnerMatches(new Record{Owner=owner,Asset=asset})&&expected.Transform.Equals(actual.Transform)&&AreasMatch(expected.Areas,owner)&&
+            bool valid=expected!=null&&actual!=null&&expected.Owner==owner&&actual.Owner==owner&&expected.OwnerPrefab!=Entity.Null&&actual.OwnerPrefab!=Entity.Null&&OwnerMatches(new Record{Owner=owner,Asset=asset})&&expected.Transform.Equals(actual.Transform)&&
+                (areaPayload==null?AreasMatch(expected.Areas,owner):ProjectBoundAreaView(expected,actual,areaPayload,asset))&&
                 CompanionSourcesValid(expected.Areas.Select(a=>a.Original),actual.Areas.Select(a=>a.Original))&&AreaCompanionEffect.Matches(expected.Effects,actual.Effects)&&
                 CompanionSourcesValid(expected.Effects.Select(e=>e.Original),actual.Effects.Select(e=>e.Original))&&
                 CompanionSourcesValid(expected.Network.Items.Select(i=>i.Id),actual.Network.Items.Select(i=>i.Id))&&
-                expected.References.All(p=>NestedReferenceMatches(p.Key,p.Value))&&expected.Network.TryMap(actual.Network,seeds,out map);
+                expected.References.All(p=>NestedReferenceMatches(p.Key,p.Value))&&
+                expected.Network.TryMap(nativeAreaDeletion||areaPayload!=null?expected.Network.ProjectRebuiltPedestrianHeights(actual.Network):actual.Network,seeds,out map);
             if(valid){
                 map=EntityReferenceMap.WithOwnerPrefab(map,owner,expected.OwnerPrefab,actual.OwnerPrefab);
-                valid=MapAreaLanes(expected,actual,map,seeds);
+                valid=MapAreaLanes(expected,actual,map,seeds,nativeRestoration:areaPayload!=null,terrainAreas:actual.NativeAreas);
             }
             return valid;
+        }
+        private static bool ProjectBoundAreaView(BoundCompanions expected,BoundCompanions actual,Payload payload,PrefabBase asset){
+            if(!MatchAreaDeletionView(expected.Areas,actual.Areas,payload,asset,out var view))return false;
+            actual.NativeAreas=actual.Areas;actual.Areas=view;
+            return true;
         }
         // Every added mapping comes from complete typed graph/placement matches.
         // Conflicting/reused identities are refused rather than overwritten.
@@ -72,6 +79,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 if(entry.ReferenceNetwork!=null){
                     var network=CaptureAreaNetwork(entry.Owner,true,entry.ReferenceNetwork.Anchors.Length>0);
                     if(!NetworkSettled(network))return ReferenceMapBlocked("root network creation/update is still pending");
+                    if(entry.DirectNetworkRestore!=null)network=NetworkRestorationView(entry.DirectNetworkRestore,network);
                     if(!entry.ReferenceNetwork.TryMap(network,false,out var networkMap,false,true,entry.ReferenceRebuiltObjects,entry.ReferenceMarkerOwner))return ReferenceMapBlocked("root network: "+entry.ReferenceNetwork.ExplainMismatch(network,false,false,true,entry.ReferenceRebuiltObjects,entry.ReferenceMarkerOwner));
                     if(entry.ReferenceNetwork.Items.Any(i=>i.HasLocal&&!AreaCompanionNetwork.CanRestoreLocal(i.Local,network.Items.Single(a=>a.Id==networkMap[i.Id]).Local)))return ReferenceMapBlocked("root network has a changed finite cache or nonfinite recorded cache");
                     foreach(var pair in networkMap)if(!EntityReferenceMap.Add(map,pair.Key,pair.Value))return false;
@@ -81,17 +89,17 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 return AddForestMap(expected,actual,map);
             }
             var live=CaptureBoundCompanions(entry.Owner,image.AreaLanes.Count>0);
-            return BoundLiveSettled(live,entry.Owner,actual.SelectMany(GroupSources))&&BoundCompanionsMap(image,live,entry.Owner,out map,entry.Asset)&&AddForestMap(expected,actual,map);
+            return BoundLiveSettled(live,entry.Owner,actual.SelectMany(GroupSources))&&BoundCompanionsMap(image,live,entry.Owner,out map,entry.Asset,areaPayload:entry.Area?(beforeSide?entry.Before:entry.After):null)&&AddForestMap(expected,actual,map);
         }
         private bool BoundRecordCompanionsMatch(Record entry,bool beforeSide,bool seeds=true){
             var image=beforeSide?entry.BoundBefore:entry.BoundAfter;
             if(image==null)return true;
-            try{var live=CaptureBoundCompanions(entry.Owner,image.AreaLanes.Count>0);return BoundLiveSettled(live,entry.Owner,Enumerable.Empty<Entity>())&&BoundCompanionsMap(image,live,entry.Owner,out _,entry.Asset,seeds);}catch(NotSupportedException){return false;}
+            try{var live=CaptureBoundCompanions(entry.Owner,image.AreaLanes.Count>0);return BoundLiveSettled(live,entry.Owner,Enumerable.Empty<Entity>())&&BoundCompanionsMap(image,live,entry.Owner,out _,entry.Asset,seeds,entry.Area?(beforeSide?entry.Before:entry.After):null);}catch(NotSupportedException){return false;}
         }
         private bool RestoreBoundNetworkSeeds(Record entry,bool beforeSide){
             var expected=beforeSide?entry.BoundBefore:entry.BoundAfter;if(expected==null)return true;
             var live=CaptureBoundCompanions(entry.Owner,expected.AreaLanes.Count>0);
-            if(!BoundLiveSettled(live,entry.Owner,Enumerable.Empty<Entity>())||!BoundCompanionsMap(expected,live,entry.Owner,out var map,entry.Asset,false))return false;
+            if(!BoundLiveSettled(live,entry.Owner,Enumerable.Empty<Entity>())||!BoundCompanionsMap(expected,live,entry.Owner,out var map,entry.Asset,false,entry.Area?(beforeSide?entry.Before:entry.After):null))return false;
             var em=world.EntityManager;
             var writes=BoundNetworkItems(expected).Where(i=>i.HasSeed).Select(i=>new BoundWrite{Target=map[i.Id],AfterSeed=i.Seed,BeforeSeed=BoundNetworkItems(live).Single(a=>a.Id==map[i.Id]).Seed}).Where(w=>!w.BeforeSeed.Equals(w.AfterSeed)).ToArray();
             return RetainedValueTransaction.Apply(writes,p=>em.GetComponentData<Game.Common.PseudoRandomSeed>(p.Target).Equals(p.BeforeSeed),p=>em.SetComponentData(p.Target,p.AfterSeed),p=>em.SetComponentData(p.Target,p.BeforeSeed));
@@ -122,7 +130,9 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var field=before.Fields.SingleOrDefault(value=>value.Owner is ObjectSubAreas && value.Field.Name==nameof(ObjectSubAreas.m_SubAreas));
             if(field==null||field.Data.Matches(field.Field.GetValue(field.Owner)))return true;
             return IsRetainedAreaRewrite(field) && AreaMovePolicy.Sources((ObjectSubAreaInfo[])field.Field.GetValue(field.Owner),
-                areas.Select(area=>area.Prefab as AreaPrefab).ToArray(),areas.Select(area=>area.Local).ToArray());
+                areas.Select(area=>area.Prefab as AreaPrefab).ToArray(),areas.Select(area=>area.Local).ToArray(),
+                automaticBoundCapture?areas.Select(area=>AreaMovePolicy.SavedPositions(area.Nodes,area.Local,
+                    boundBefore.Transform.m_Position,boundBefore.Transform.m_Rotation)).ToArray():null);
         }
 
         private bool BoundCaptureReady(){
@@ -138,12 +148,20 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                     expectedCompanions=boundBefore.WithNetwork(network);
                 }
                 if(!areaCapture&&!RewrittenAreasMatchLive(current.Areas))return BoundWait("rewritten area descriptors do not match live polygons");
-                if(!BoundCompanionsMap(expectedCompanions,current,observedOwner,out var map,session.Asset,false))return BoundWait("area/effect/network companion graph is not equivalent");
+                if(!BoundCompanionsMap(expectedCompanions,current,observedOwner,out var map,session.Asset,false,nativeAreaDeletion:areaCapture)){
+                    if(!areaCapture)return BoundWait("area/effect/network companion graph is not equivalent");
+                    return BoundWait("area companions after delete: polygon="+AreasMatch(expectedCompanions.Areas,observedOwner)+
+                        " effects="+AreaCompanionEffect.Matches(expectedCompanions.Effects,current.Effects)+
+                        " lanes="+expectedCompanions.AreaLanes.Count+"/"+current.AreaLanes.Count+
+                        " network="+expectedCompanions.Network.ExplainMismatch(expectedCompanions.Network.ProjectRebuiltPedestrianHeights(current.Network),false));
+                }
                 var retained=areaCapture?areaProps:forestBefore.Where(g=>g[0].Original!=nestedBefore[0].Original).ToArray();
-                var actual=MatchForest(retained,areaCapture?CaptureAreaProps(observedOwner):NestedRoots(capturedRootTypes,observedOwner).Select(root=>CaptureNestedImage(root,false)).ToArray());
+                var actual=MatchForest(retained,areaCapture?CaptureAreaProps(observedOwner,groundProof:true,nativeNetworkCompanion:true):NestedRoots(capturedRootTypes,observedOwner).Select(root=>CaptureNestedImage(root,false,areaCompanion:automaticBoundCapture)).ToArray());
                 if(actual==null||!AddForestMap(retained,actual,map))return BoundWait("retained topology/placement or reference mapping differs");
                 if(!CompanionSourcesValid(retained.SelectMany(GroupSources),actual.SelectMany(GroupSources)))return BoundWait("a retained source survives outside its mapped graph");
                 retained=AdaptDeletedAreaConnections(retained,actual,current,map);
+                if(areaCapture&&retained.Select((g,i)=>g.Length==actual[i].Length).All(v=>v))
+                    retained=AdaptNetworkRebuiltAttachments(retained,actual,map);
                 if(!areaCapture&&nestedBefore.Any(n=>n.SpawnAccess.Present)){
                     retained=AdaptSpawnDeletionConnections(retained,actual,current,map);
                     if(retained==null)return BoundWait("spawn closure: retained spawn/access connections or references changed outside the verified deletion");
@@ -151,7 +169,10 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 var em=world.EntityManager;
                 if(retained.SelectMany(g=>g).Any(n=>em.Exists(n.Original)&&em.HasComponent<Game.Common.Deleted>(n.Original))||!BoundLiveSettled(current,observedOwner,actual.SelectMany(GroupSources)))return BoundWait("waiting for native object/companion initialization");
                 var rows=session.Asset.GetComponent<ObjectSubObjects>()?.m_SubObjects;
-                var indices=retained.Select(g=>BoundDescriptorIndex.ResolveNative(rows,g[0].Prefab,g[0].Local,boundBefore.Transform,g[0].Data.Transform)).ToArray();
+                bool nativeOwnerCapture=areaCapture||automaticBoundCapture;
+                var indices=nativeOwnerCapture?actual.Select(g=>g[0].Local.m_PrefabSubIndex).ToArray():
+                    retained.Select(g=>BoundDescriptorIndex.ResolveNative(rows,g[0].Prefab,g[0].Local,boundBefore.Transform,g[0].Data.Transform)).ToArray();
+                if(nativeOwnerCapture&&indices.Distinct().Count()!=indices.Length)return BoundWait("retained props share a source row");
                 var seedWrites=BoundNetworkItems(expectedCompanions).Where(i=>i.HasSeed).Select(i=>new BoundWrite{NetworkSeed=true,Target=map[i.Id],AfterSeed=i.Seed,BeforeSeed=BoundNetworkItems(current).Single(a=>a.Id==map[i.Id]).Seed}).Where(w=>!w.BeforeSeed.Equals(w.AfterSeed)).ToArray();
                 bool exact=seedWrites.Length==0&&retained.Select((g,i)=>NestedGroupAtIndex(g,actual[i],indices[i],map)).All(v=>v);
                 if(!exact){

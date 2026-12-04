@@ -28,6 +28,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
         private Entity observedOwner;
         private Payload before, after;
         private bool dispatched;
+        private bool automaticBoundCapture;
         private readonly FieldInfo updateInstances;
         private int events, contextReports;
         private string lastTool;
@@ -151,6 +152,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
             // A new native deletion attempt must never expose an older recoverable
             // action if this target is unsupported, capture fails or Apply is denied.
             a.ClearEffects();a.ClearMove();a.ClearAreaMoves();a.records.Clear();a.mainHistory.Clear();a.standaloneAreas.Clear();a.networkHistory.Clear();
+            a.automaticBoundCapture=false;
             Mod.Log.Info("Bulldozer Undo capture attempt; mode="+__instance.actualMode+"; automatic="+(a.AutomaticCaptureAllowed?.Invoke()==true));
             if(a.BeginEffectDeletion(__instance))return;
             if(a.BeginNetwork(__instance))return;
@@ -248,7 +250,8 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
             if(a.sourceMatched && a.after!=null && a.session.Matches(a.TargetRoot) && a.after.Matches(a.session.Asset) && (a.areaCapture?a.AreasMatch(a.afterAreas,a.observedOwner):a.GraphMatches(a.afterGraph,a.observedOwner))) {
                 var prepared=a.before.Prepare();
                 if(!a.before.Fields.Select((v,i)=>v.Data.Matches(prepared[i])).All(v=>v))throw new InvalidOperationException("Before-image round trip failed.");
-                var entry=new Record{BoundBefore=a.boundBefore,BoundAfter=a.boundAfter,AreaNetwork=a.areaCapture?a.areaNetwork:null,AreaEffects=a.areaCapture?a.areaEffects:null,AreaReferences=a.areaCapture?a.areaReferences:null,Area=a.areaCapture,AreaOwnerTransform=a.areaOwnerTransform,BeforeAreas=a.areaCapture?a.beforeAreas:null,AfterAreas=a.areaCapture?a.afterAreas:null,RootTypes=a.nestedForestArmed?NestedRootTypes.Copy(a.capturedRootTypes):null,ForestBefore=a.areaCapture&&a.areaProps.Length>0?a.areaProps:a.forestBefore,ForestAfter=a.areaCapture&&a.areaProps.Length>0?a.CaptureAreaProps(a.observedOwner):null,Nested=a.areaCapture&&a.areaProps.Length>0?Array.Empty<NestedNode>():a.nestedArmed?a.nestedBefore:null,NestedReferences=a.areaCapture?a.areaReferences:a.nestedArmed?a.nestedReferences:null,Last=a.lastArmed,Asset=a.session.Asset,Owner=a.observedOwner,Before=a.before,After=a.after,BeforeGraph=a.beforeGraph,AfterGraph=a.afterGraph};
+                var entry=new Record{BoundBefore=a.boundBefore,BoundAfter=a.boundAfter,AreaNetwork=a.areaCapture?a.areaNetwork:null,AreaEffects=a.areaCapture?a.areaEffects:null,AreaReferences=a.areaCapture?a.areaReferences:null,Area=a.areaCapture,AreaOwnerTransform=a.areaOwnerTransform,BeforeAreas=a.areaCapture?a.beforeAreas:null,AfterAreas=a.areaCapture?a.afterAreas:null,RootTypes=a.nestedForestArmed?NestedRootTypes.Copy(a.capturedRootTypes):null,ForestBefore=a.areaCapture&&a.areaProps.Length>0?a.areaProps:a.forestBefore,ForestAfter=a.areaCapture&&a.areaProps.Length>0?a.CaptureAreaProps(a.observedOwner,groundProof:true,nativeNetworkCompanion:true):null,Nested=a.areaCapture&&a.areaProps.Length>0?Array.Empty<NestedNode>():a.nestedArmed?a.nestedBefore:null,NestedReferences=a.areaCapture?a.areaReferences:a.nestedArmed?a.nestedReferences:null,Last=a.lastArmed,Asset=a.session.Asset,Owner=a.observedOwner,Before=a.before,After=a.after,BeforeGraph=a.beforeGraph,AfterGraph=a.afterGraph};
+                entry.FollowNativeOwner=a.areaCapture||a.automaticBoundCapture;
                 // Bound retained snapshot memory as well as entry count. A large next entry starts a fresh history.
                 
                 if(entry.ForestBefore!=null&&entry.BoundBefore!=null)entry.ForestAfter=a.boundForestAfter;
@@ -283,6 +286,21 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
             if(!ownerOk||!payloadOk||!graphOk){
                 var changed=target.Fields.Where(v=>!v.Data.ReferencesValid||!v.Data.Matches(v.Field.GetValue(v.Owner))).Select(v=>v.Owner.GetType().Name+"."+v.Field.Name);
                 Mod.Log.Info("Recovery validation mismatch: owner="+ownerOk+"; payload="+payloadOk+"; componentShape="+target.Shape(entry.Asset)+"; fields="+string.Join(",",changed)+"; graph="+graphOk+"; directGraph="+directGraphOk+"; nestedGraph="+nestedOk+"; seedsRestored="+a.nestedSeedsRestored);
+                if(ownerOk&&entry.Area){
+                    var areas=a.CaptureAreas(entry.Owner);
+                    var expectedAreas=a.restoringUndo?entry.BeforeAreas:entry.AfterAreas;
+                    var network=a.CaptureAreaNetwork(entry.Owner);
+                    Mod.Log.Info("Area Undo stage detail: area="+a.AreaGraphMatches(expectedAreas,entry)+
+                        " effects="+AreaCompanionEffect.Matches(entry.AreaEffects,a.CaptureAreaEffects(entry.Owner))+
+                        " area refs="+entry.AreaReferences.All(p=>NestedReferenceMatches(p.Key,p.Value))+
+                        " bound map="+a.BoundRecordCompanionsMatch(entry,a.restoringUndo)+
+                        " network="+entry.AreaNetwork.ExplainMismatch(entry.AreaNetwork.ProjectRebuiltPedestrianHeights(network),false));
+                    foreach(var expectedArea in expectedAreas.Where(e=>!areas.Any(live=>AreaEqual(e,live)))){
+                        var candidate=areas.FirstOrDefault(live=>ReferenceEquals(expectedArea.Prefab,live.Prefab)&&expectedArea.Nodes.Length==live.Nodes.Length);
+                        Mod.Log.Info("Area Undo polygon "+expectedArea.Prefab.name+": "+(candidate==null?"no matching native area":
+                            AreaGeometry.Explain(expectedArea.Nodes,expectedArea.Local,candidate.Nodes,candidate.Local)+" metadata="+expectedArea.Metadata+"/"+candidate.Metadata));
+                    }
+                }
                 if(ownerOk&&!entry.Area)a.LogGraphDifference(graph,entry.Owner);
                 a.FailRecovery("Restored data failed validation: "+(!ownerOk?"owner":!payloadOk?"prefab payload":"object graph")+". Restart CS2 without saving the disposable test.");return;
             }
@@ -328,8 +346,8 @@ namespace MW.EditorTools.Modules.BulldozerRecovery
                 });
                 return;
             }
-            if(record!=null && (!OwnerMatches(record)||(Root!=null&&!ReferenceEquals(Root,record.Asset))))ClearRecord();
-            if(armed && (!context.EditorAvailable||(Root!=null&&!ReferenceEquals(Root,armedAsset)))){armed=false;armedAsset=null;}
+            if(record!=null && (!OwnerMatches(record)||(!record.FollowNativeOwner&&Root!=null&&!ReferenceEquals(Root,record.Asset))))ClearRecord();
+            if(armed && (!context.EditorAvailable||(!automaticBoundCapture&&Root!=null&&!ReferenceEquals(Root,armedAsset)))){armed=false;armedAsset=null;}
             if(session.Asset==null)return;
             Guard(()=> {if(!context.EditorAvailable||!session.Matches(TargetRoot))Reset("Bulldozer diagnostic: asset changed; observation discarded.");
                 else if(session.Expired(Time.frameCount)){if(boundBefore!=null){var reason=boundRefusal;Reset("Bound deletion Undo unavailable: companion data did not settle. See mod log.");Mod.Log.Info("Bound completion timeout: "+reason);}else Reset("Bulldozer diagnostic: no matching native synchronization within 120 frames.");}});

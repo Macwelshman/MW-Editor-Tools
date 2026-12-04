@@ -14,7 +14,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private NestedNode[][] areaProps;
         private Dictionary<PrefabBase,Payload> areaReferences;
         private void ClearAreaCompanions(){areaNetwork=null;areaEffects=null;areaProps=null;areaReferences=null;}
-        private NestedNode[][] CaptureAreaProps(Entity owner) {
+        private NestedNode[][] CaptureAreaProps(Entity owner,bool groundProof=false,bool nativeNetworkCompanion=false) {
             var em=world.EntityManager;var result=new List<NestedNode[]>();
             if(!em.HasBuffer<Game.Objects.SubObject>(owner))return result.ToArray();
             var prefabs=world.GetExistingSystemManaged<PrefabSystem>();
@@ -22,7 +22,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 var id=child.m_SubObject;if(!em.Exists(id)||em.HasComponent<Game.Common.Deleted>(id))continue;
                 if(em.HasComponent<EditorContainer>(id)&&em.HasComponent<EffectData>(em.GetComponentData<EditorContainer>(id).m_Prefab))continue;
                 if(result.Count>=128)throw new NotSupportedException("Area companion props exceed the 128-root capture budget.");
-                var group=CaptureNestedImage(id,false);OrdinaryGroupSupported(group,true);
+                var group=CaptureNestedImage(id,false,areaCompanion:groundProof,nativeNetworkCompanion:nativeNetworkCompanion);OrdinaryGroupSupported(group,true);
                 if(group[0].Owner!=owner)throw new NotSupportedException("Area companion prop owner changed.");
                 result.Add(group);
             }
@@ -30,6 +30,17 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(forest.SelectMany(g=>g.Select(n=>n.Original)).Distinct().Count()!=forest.Sum(g=>g.Length)||MatchForest(forest,forest)==null)
                 throw new NotSupportedException("Area companion props share nodes or placements.");
             return forest;
+        }
+        private int ResolveGroundAreaCompanion(ObjectSubObjectInfo[] rows,NestedNode node,Game.Objects.Transform ownerPose,Entity ownerPrefab,Entity livePrefab) {
+            var em=world.EntityManager;
+            int index=node.Local.m_PrefabSubIndex;
+            if(rows==null||index<0||index>=rows.Length||node.Local.m_Position.y!=0||
+                !em.HasBuffer<Game.Prefabs.SubObject>(ownerPrefab))return -1;
+            var compiled=em.GetBuffer<Game.Prefabs.SubObject>(ownerPrefab,true).AsNativeArray().ToArray();
+            var proof=PropReplacer.ViewportPropSource.GroundSources(rows,node.Prefab,compiled,livePrefab);
+            if(!proof[index])return -1;
+            try{return PropReplacer.ViewportPropSource.Resolve(rows,node.Prefab,node.Local,node.Data.Transform,ownerPose,proof,allowSerializedGroundTilt:true);}
+            catch(InvalidOperationException error){throw new NotSupportedException("Ground companion "+node.Prefab.name+": "+error.Message,error);}
         }
         private AreaCompanionEffect[] CaptureAreaEffects(Entity owner) {
             var em=world.EntityManager;var result=new List<AreaCompanionEffect>();var prefabs=world.GetExistingSystemManaged<PrefabSystem>();
@@ -102,7 +113,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private bool AreaCompanionsMatch(Record entry,bool seeds=true) {
             try{
                 var effects=CaptureAreaEffects(entry.Owner);var network=CaptureAreaNetwork(entry.Owner);
-                return AreaCompanionEffect.Matches(entry.AreaEffects,effects)&&entry.AreaNetwork.TryMap(network,seeds,out _)&&
+                return AreaCompanionEffect.Matches(entry.AreaEffects,effects)&&entry.AreaNetwork.TryMap(entry.AreaNetwork.ProjectRebuiltPedestrianHeights(network),seeds,out _)&&
                     CompanionSourcesValid((entry.AreaEffectsFrom??entry.AreaEffects).Select(e=>e.Original),effects.Select(e=>e.Original))&&
                     CompanionSourcesValid((entry.AreaNetworkFrom??entry.AreaNetwork).Items.Select(i=>i.Id),network.Items.Select(i=>i.Id));
             }
@@ -112,7 +123,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             return AreaCompanionNetwork.SourcesValid(sources,live,id=>world.EntityManager.Exists(id));
         }
         private bool AreaLiveCompanionsMatch() {
-            var actual=CaptureAreaProps(observedOwner);var mapped=MatchForest(areaProps,actual);
+            var actual=CaptureAreaProps(observedOwner,groundProof:true,nativeNetworkCompanion:true);var mapped=MatchForest(areaProps,actual);
             return mapped!=null&&areaProps.Select((g,i)=>NestedGroupAtIndex(g,mapped[i],BoundDescriptorIndex.Resolve(TargetRoot?.GetComponent<ObjectSubObjects>()?.m_SubObjects,g[0].Prefab,g[0].Local))).All(v=>v)&&
                 !world.EntityManager.Exists(deletedArea)&&CompanionSourcesValid(beforeAreas.Where(a=>a.Original!=deletedArea).Select(a=>a.Original),CaptureAreas(observedOwner).Select(a=>a.Original))&&
                 CompanionSourcesValid(areaProps.SelectMany(GroupSources),actual.SelectMany(GroupSources))&&
@@ -122,7 +133,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             try {
             if(!AreaCompanionsMatch(entry,false))return false;
             var actual=CaptureAreaNetwork(entry.Owner);
-            if(!entry.AreaNetwork.TryMap(actual,false,out var map))return false;
+            if(!entry.AreaNetwork.TryMap(entry.AreaNetwork.ProjectRebuiltPedestrianHeights(actual),false,out var map))return false;
             foreach(var item in entry.AreaNetwork.Items.Where(i=>i.HasSeed))world.EntityManager.SetComponentData(map[item.Id],item.Seed);
             return true;
             }catch(NotSupportedException){return false;}

@@ -8,15 +8,13 @@ class Program {
         var settings=new EditorToolsSettings();var recovery=new MW.EditorTools.Modules.DeletionProtection.ListRecovery();int resets=0;
         var options=new EditorToolsOptions(null,settings,recovery,()=>resets++);
         foreach(var text in new[]{"3","","4","40"}) {options.HistoryLimit=text;options.ApplyAndSave();Check(options.HistoryLimit==text && settings.historyDepth==20 && settings.Saves==0,"per-keystroke limit preserved, active value unchanged");}
-        var template=options.UndoShortcut;
+        var template=options.BuildingsShortcut;
         Check(options.EnableHideUIShortcut,"hide UI enabled by default");
         options.HideUIShortcut=NativeShortcutCodec.Restore(template,"J",4);
         options.ApplyAndSave();Check(settings.hideUIKey=="BACKQUOTE","hide UI draft stays inactive");
-        options.UndoShortcut=NativeShortcutCodec.Restore(template,"T",5);
-        options.RedoShortcut=NativeShortcutCodec.Restore(template,"R",3);
         options.Apply();Check(settings.undoKey=="Z","recorded draft does not activate before commit");
         options.ApplyChanges=true;
-        Check(settings.historyDepth==40 && settings.undoKey=="T" && settings.undoModifiers==5 && settings.redoModifiers==3 && settings.Saves==1,"recorded combinations commit once");
+        Check(settings.historyDepth==40 && settings.undoKey=="Z" && settings.undoModifiers==1 && settings.redoModifiers==3 && settings.Saves==1,"recorded combinations commit once");
         Check(settings.hideUIKey=="J"&&settings.hideUIModifiers==4,"hide UI binding commits");
         string key;int mask;
         foreach(var named in new[]{"Home","F1","F12","Backquote","Digit1","Space"}) {
@@ -44,11 +42,13 @@ class Program {
         var defaults=new[]{options.BuildingsShortcut,options.PropsShortcut,options.FoliageShortcut,options.AreasShortcut,options.EffectsShortcut,options.SurfacesShortcut};
         var letters=new[]{"B","D","F","A","E","S"};
         for(int i=0;i<defaults.Length;i++)Check(NativeShortcutCodec.TryRead(defaults[i],out key,out mask)&&key==letters[i]&&mask==4,"six Alt-only browser defaults");
-        foreach(var name in new[]{"Guidance","BrowserGuidance"})Check(Attribute.IsDefined(typeof(EditorToolsOptions).GetProperty(name),typeof(Game.Settings.SettingsUIHiddenAttribute)),"long options guidance hidden");
+        foreach(var name in new[]{"BrowserGuidance"})Check(Attribute.IsDefined(typeof(EditorToolsOptions).GetProperty(name),typeof(Game.Settings.SettingsUIHiddenAttribute)),"long options guidance hidden");
+        Check(!System.Linq.Enumerable.Any(typeof(EditorToolsOptions).GetCustomAttributesData(),attribute=>attribute.AttributeType==typeof(Game.Settings.SettingsUIKeyboardActionAttribute)&&(string)attribute.ConstructorArguments[0].Value is "Undo" or "Redo"),"Undo and Redo are not registered keyboard actions");
+        Check(typeof(EditorToolsOptions).GetProperty("UndoShortcut")==null&&typeof(EditorToolsOptions).GetProperty("RedoShortcut")==null,"Undo and Redo expose no native binding controls");
         var order=(Game.Settings.SettingsUITabOrderAttribute)Attribute.GetCustomAttribute(typeof(EditorToolsOptions),typeof(Game.Settings.SettingsUITabOrderAttribute));
         Check(string.Join("|",order.Tabs)=="KeyboardShortcuts|Tools|Environment","three native tabs in requested order");
-        foreach(var name in new[]{"EnableHideUIShortcut","HideUIShortcut","EnableShortcuts","UndoShortcut","EnableBrowserShortcuts","BuildingsShortcut","PropsShortcut","FoliageShortcut","AreasShortcut","EffectsShortcut","SurfacesShortcut","ApplyBrowserChanges"})Tab(name,"KeyboardShortcuts");
-        foreach(var name in new[]{"ConfirmDeletion","EnableRecovery","InspectorControls","ApplyChanges","ResetWindowPosition"})Tab(name,"Tools");
+        foreach(var name in new[]{"EnableHideUIShortcut","HideUIShortcut","EnableBrowserShortcuts","BuildingsShortcut","PropsShortcut","FoliageShortcut","AreasShortcut","EffectsShortcut","SurfacesShortcut","ApplyBrowserChanges"})Tab(name,"KeyboardShortcuts");
+        foreach(var name in new[]{"ConfirmDeletion","ApplyChanges","ResetWindowPosition"})Tab(name,"Tools");
         foreach(var name in new[]{"EnvironmentGuidance","EnvironmentHour","EnvironmentDayOfYear","EnvironmentPrecipitation","EnvironmentCloudCoverage","EnvironmentSnow","ApplyEnvironmentChanges"})Tab(name,"Environment");
         var preset=new EnvironmentSettings(null){Hour=8.5f,DayOfYear=274,Precipitation=25,CloudCoverage=40,Snow=true};
         var integrated=new EditorToolsOptions(null,settings,recovery,()=>{},preset);
@@ -82,7 +82,7 @@ class Program {
 namespace Colossal {public interface IDictionaryEntryError{}public interface IDictionarySource {IEnumerable<KeyValuePair<string,string>> ReadEntries(IList<IDictionaryEntryError> errors,Dictionary<string,int> counts);void Unload();}}
 namespace Game.Modding {
     public interface IMod{}
-    public class ModSetting {public ModSetting(IMod mod){foreach(var name in new[]{"HideUIShortcut","UndoShortcut","RedoShortcut","BuildingsShortcut","PropsShortcut","FoliageShortcut","AreasShortcut","EffectsShortcut","SurfacesShortcut"}) GetType().GetProperty(name)?.SetValue(this,new Game.Input.ProxyBinding {path="<Keyboard>/z",modifiers=new[]{new Game.Input.ProxyModifier{m_Path="<Keyboard>/ctrl",m_Name="modifier"}}});GetType().GetProperty("HideUIShortcut")?.SetValue(this,new Game.Input.ProxyBinding {path="<Keyboard>/backquote",modifiers=Array.Empty<Game.Input.ProxyModifier>()});}public virtual void Apply(){}public int SaveCalls;public virtual void ApplyAndSave(){SaveCalls++;}public virtual void SetDefaults(){}public string GetOptionTabLocaleID(string n)=>"tab."+n;public string GetBindingKeyLocaleID(string n)=>"binding."+n; public string GetBindingMapLocaleID()=>"map";public string GetSettingsLocaleID()=>"settings";public string GetOptionGroupLocaleID(string n)=>"group."+n;public string GetOptionLabelLocaleID(string n)=>"label."+n;public string GetOptionDescLocaleID(string n)=>"desc."+n;}
+    public class ModSetting {public ModSetting(IMod mod){foreach(var name in new[]{"HideUIShortcut","UndoShortcut","RedoShortcut","BuildingsShortcut","PropsShortcut","FoliageShortcut","AreasShortcut","EffectsShortcut","SurfacesShortcut","LightsShortcut"}) GetType().GetProperty(name)?.SetValue(this,new Game.Input.ProxyBinding {path="<Keyboard>/z",modifiers=new[]{new Game.Input.ProxyModifier{m_Path="<Keyboard>/ctrl",m_Name="modifier"}}});GetType().GetProperty("HideUIShortcut")?.SetValue(this,new Game.Input.ProxyBinding {path="<Keyboard>/backquote",modifiers=Array.Empty<Game.Input.ProxyModifier>()});}public virtual void Apply(){}public int SaveCalls;public virtual void ApplyAndSave(){SaveCalls++;}public virtual void SetDefaults(){}public string GetOptionTabLocaleID(string n)=>"tab."+n;public string GetBindingKeyLocaleID(string n)=>"binding."+n; public string GetBindingMapLocaleID()=>"map";public string GetSettingsLocaleID()=>"settings";public string GetOptionGroupLocaleID(string n)=>"group."+n;public string GetOptionLabelLocaleID(string n)=>"label."+n;public string GetOptionDescLocaleID(string n)=>"desc."+n;}
 }
 namespace Game.Settings { public class SettingsUITabOrderAttribute:Attribute{public string[] Tabs;public SettingsUITabOrderAttribute(params string[] tabs){Tabs=tabs;}} public class SettingsUISliderAttribute:Attribute{public float min,max,step;public string unit;} public class SettingsUIDisableByConditionAttribute:Attribute{public SettingsUIDisableByConditionAttribute(Type type,string member){}}
     public class SettingsUIGroupOrderAttribute:Attribute{public SettingsUIGroupOrderAttribute(params string[] groups){}}
@@ -97,11 +97,11 @@ namespace Game.Settings { public class SettingsUITabOrderAttribute:Attribute{pub
 }
 namespace MW.EditorTools.Settings {
     // Native persistence is mocked; real validation is covered in Phase4Safety.
-    public class EditorToolsSettings {public bool hideUIShortcut=true;public string hideUIKey="BACKQUOTE";public int hideUIModifiers=0;public bool browserShortcuts;public string[] keys={"B","P","F","A","E","S"};public int[] masks={5,5,5,5,5,5};public string BrowserKey(int i)=>keys[i];public int BrowserModifiers(int i)=>masks[i];public void SetBrowserShortcut(int i,string k,int m){keys[i]=k;masks[i]=m;}public bool shortcuts=true,confirmation=true,recovery=true,inspectorControls=true;public int historyDepth=20,undoModifiers=1,redoModifiers=3,Saves;public string undoKey="Z",redoKey="Z";public void Save(){Saves++;}public bool ApplyOptions(bool enabled,string limit,string undo,string redo){var old=historyDepth;historyDepth=int.Parse(limit);shortcuts=enabled;undoKey=undo.Trim().ToUpperInvariant();redoKey=redo.Trim().ToUpperInvariant();return old!=historyDepth;}}
+    public class EditorToolsSettings {public bool hideUIShortcut=true;public string hideUIKey="BACKQUOTE";public int hideUIModifiers=0;public bool browserShortcuts,stickyBrowser;public string[] keys={"B","P","F","A","E","S","L"};public int[] masks={5,5,5,5,5,5,4};public string BrowserKey(int i)=>keys[i];public int BrowserModifiers(int i)=>masks[i];public void SetBrowserShortcut(int i,string k,int m){keys[i]=k;masks[i]=m;}public bool shortcuts=true,confirmation=true,recovery=true,inspectorControls=true;public int historyDepth=20,undoModifiers=1,redoModifiers=3,Saves;public string undoKey="Z",redoKey="Z";public void Save(){Saves++;}public bool ApplyOptions(bool enabled,string limit,string undo,string redo){var old=historyDepth;historyDepth=int.Parse(limit);shortcuts=enabled;undoKey=undo.Trim().ToUpperInvariant();redoKey=redo.Trim().ToUpperInvariant();return old!=historyDepth;}}
 }
 namespace MW.EditorTools.Modules.DeletionProtection {public class ListRecovery {public int Changes;public void ApplySettings(){Changes++;}}}
 namespace Game.Input {
-public enum BindingKeyboard{Backquote,H,Z,B,D,P,F,A,E,S} public enum ActionType{Button}
+public enum BindingKeyboard{Backquote,H,Z,B,D,P,F,A,E,S, L} public enum ActionType{Button}
 public struct ProxyModifier{public string m_Path,m_Name;}
 public struct ProxyBinding {public string path;public System.Collections.Generic.IReadOnlyList<ProxyModifier> modifiers;public bool isKeyboard=>path!=null&&path.StartsWith("<Keyboard>/");public ProxyBinding WithPath(string value){var copy=this;copy.path=value;return copy;}public ProxyBinding WithModifiers(System.Collections.Generic.IReadOnlyList<ProxyModifier> value){var copy=this;copy.modifiers=value;return copy;}}
 }

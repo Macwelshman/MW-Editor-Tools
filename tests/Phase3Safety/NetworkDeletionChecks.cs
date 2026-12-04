@@ -37,7 +37,69 @@ internal static class NetworkDeletionChecks {
         graph.Items.Single(i=>i.Id==Id(6)).SubLanes=new[]{new Game.Net.SubLane{m_SubLane=Id(8)}};
         return graph;
     }
+    private static void CheckTerminalLaneExtension() {
+        var before=TypedGraph(false,3);var after=TypedGraph(true,3);
+        var edge=after.Items.Single(i=>i.Id==Id(6));
+        edge.HasCurve=true;edge.Curve=StraightCurve(10,20);
+        var oldEdge=before.Items.Single(i=>i.Id==Id(6));
+        oldEdge.HasCurve=true;oldEdge.Curve=edge.Curve;
+        var terminal=after.Items.Single(i=>i.Id==Id(3));
+        terminal.Node.m_Rotation=quaternion.RotateY(math.PI/2);
+        var lane=after.Items.Single(i=>i.Id==Id(8));
+        lane.Curve=StraightCurve(10,20);
+        Check(NetworkDeletionPolicy.Matches(before,Id(4),after),"terminal heading and straight pedestrian extension follow the removed neighbor");
+        Check(before.Items.Single(i=>i.Id==Id(8)).Curve.m_Length==9,"original lane curve remains the restoration baseline");
+        lane.Curve.m_Bezier.b.z=0.05f;
+        Check(!NetworkDeletionPolicy.Matches(before,Id(4),after),"terminal extension cannot hide a sideways control-point edit");
+        lane.Curve=StraightCurve(10,20);
+        terminal.Node.m_Rotation=quaternion.RotateY(math.PI/4);
+        Check(!NetworkDeletionPolicy.Matches(before,Id(4),after),"terminal heading must follow the sole remaining curve");
+    }
+    private static Game.Net.Curve StraightCurve(float start,float end) => new Game.Net.Curve {
+        m_Length=end-start,m_Bezier=new Colossal.Mathematics.Bezier4x3{
+            a=new float3(start,0,0),b=new float3(math.lerp(start,end,1f/3),0,0),
+            c=new float3(math.lerp(start,end,2f/3),0,0),d=new float3(end,0,0)}
+    };
+    private static void CheckRepeatedPathRebuild(){
+        var before=TypedGraph(false,3);var after=TypedGraph(false,3);
+        var source=before.Items.Single(i=>i.Id==Id(6));
+        var rebuilt=after.Items.Single(i=>i.Id==Id(6));
+        source.HasLocal=rebuilt.HasLocal=true;
+        source.HasCurve=rebuilt.HasCurve=true;
+        source.Curve=rebuilt.Curve=StraightCurve(10,20);
+        rebuilt.Curve.m_Bezier.c.y=.0065f;
+        Check(before.TryMap(before.ProjectRebuiltPedestrianEdges(after),true,out _),"repeated pedestrian rebuild can resample interior curve heights");
+        Check(rebuilt.Curve.m_Bezier.c.y==.0065f,"pedestrian rebuild projection never writes the live curve");
+        rebuilt.Curve.m_Bezier.c.z=.001f;
+        Check(!before.TryMap(before.ProjectRebuiltPedestrianEdges(after),true,out _),"pedestrian rebuild cannot hide a horizontal curve change");
+        rebuilt.Curve.m_Bezier.c.z=0;
+        rebuilt.Curve.m_Bezier.d.y=.005f;
+        Check(!before.TryMap(before.ProjectRebuiltPedestrianEdges(after),true,out _),"pedestrian rebuild cannot hide an endpoint change");
+        rebuilt.Curve.m_Bezier.d.y=0;
+        rebuilt.Local.m_Curve.a.x=.1f;
+        Check(!before.TryMap(before.ProjectRebuiltPedestrianEdges(after),true,out _),"pedestrian rebuild cannot replace a different finite local cache");
+    }
+    private static void CheckRegeneratedLaneTrim(){
+        var before=TypedGraph(false,3);var after=TypedGraph(false,3);
+        var lane=after.Items.Single(i=>i.Id==Id(8));
+        lane.Curve.m_Bezier.a.x-=.0018f;
+        lane.Curve.m_Length+=.0018f;
+        Check(!before.TryMap(before.ProjectRebuiltPedestrianHeights(after),true,out _),"normal rebuild keeps lane horizontal checks strict");
+        var adjustedEdges=new System.Collections.Generic.HashSet<int>{Id(6).Index};
+        Check(before.TryMap(before.ProjectRebuiltPedestrianHeights(after,adjustedEdges),true,out _),"verified adjusted path can trim a linked pedestrian lane");
+        lane.Pedestrian.m_AccessRestriction=Id(5);
+        Check(!before.TryMap(before.ProjectRebuiltPedestrianHeights(after,adjustedEdges),true,out _),"lane trim cannot hide a changed access restriction");
+    }
     internal static int Run() {
+        CheckTerminalLaneExtension();
+        CheckRepeatedPathRebuild();
+        CheckRegeneratedLaneTrim();
+        var authored=TypedGraph(false,3);var rebuilt=TypedGraph(false,3);
+        var rebuiltLane=rebuilt.Items.Single(i=>i.Id==Id(8));
+        rebuiltLane.Curve.m_Bezier.b.y=.004f;
+        Check(authored.TryMap(authored.ProjectRebuiltPedestrianHeights(rebuilt),true,out _),"sub-centimeter rebuilt pedestrian heights compare against the authored graph");
+        rebuiltLane.Curve.m_Bezier.b.z=.02f;
+        Check(!authored.TryMap(authored.ProjectRebuiltPedestrianHeights(rebuilt),true,out _),"rebuilt pedestrian height comparison cannot mask sideways edits");
         for(int kind=0;kind<5;kind++) {
             var typedBefore=TypedGraph(false,kind);var typedAfter=TypedGraph(true,kind);
             Check(NetworkDeletionPolicy.Matches(typedBefore,Id(4),typedAfter),"retained typed lane survives fence deletion kind="+kind);

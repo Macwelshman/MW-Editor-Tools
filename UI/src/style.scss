@@ -3,7 +3,6 @@
 .mw-tools-launcher-button:hover { background-color: transparent; }
 .mw-tools-launcher-icon { display:block; width:100%; height:100%; object-fit:contain; }
 .mw-tools-panel { width: 860rem; max-width: 95vw; }
-.mw-tools-heading { display:flex; align-items:center; justify-content:space-between; width:100%; }
 .mw-tools-body { height:auto; max-height:85vh; display:flex; flex-direction:column; overflow:hidden; color:#eef0f2; }
 .mw-tools-section { flex:0 1 auto; min-height:0; padding:14rem; overflow-y:auto; }
 .mw-tools-context { padding:6rem; color:#acbdcd; }
@@ -36,9 +35,6 @@
 .mw-tools-section h3 { display:block; white-space:normal; margin:6rem 0; font-size:var(--fontSizeM); }
 .mw-tools-section p { display:block; margin:5rem 0; }
 .mw-tools-context { display:block; padding:0; margin:0 0 10rem; }
-.mw-tools-header-actions { display:flex; align-items:center; }
-.mw-tools-header-actions > * + * { margin-left:6rem; }
-.mw-tools-heading button { flex:0 0 auto; }
 .mw-tools-subheading { display:flex; align-items:center; justify-content:space-between; margin-bottom:6rem; }
 .mw-tools-subheading > span { color:#acbdcd; }
 .mw-tools-button-wrap { display:inline-flex; flex:0 0 auto; }
@@ -193,3 +189,13 @@
 
 .mw-probability-copy-row { align-items:center; }
 .mw-probability-copied { margin-left:6rem; }
+.mw-end-to-end-button { position: relative; }
+.mw-end-to-end-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20rem;
+    height: 20rem;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}

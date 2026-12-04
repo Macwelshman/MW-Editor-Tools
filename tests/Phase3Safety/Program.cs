@@ -265,6 +265,8 @@ internal static class Program
         var emptyParents=new ObjectSubAreaInfo{m_AreaPrefab=surfaceIdentity,m_NodePositions=retainedRow.m_NodePositions,m_ParentMeshes=Array.Empty<int>()};
         var nullParents=new ObjectSubAreaInfo{m_AreaPrefab=surfaceIdentity,m_NodePositions=retainedRow.m_NodePositions};
         Check(MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{emptyParents},new[]{nullParents}),"native empty-to-null parent mesh normalization passes the source gate");
+        Check(MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,emptyParents},new[]{nullParents},areaIdentity),"area deletion accepts legacy empty parent meshes in the before-image");
+        Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,nullParents},new[]{emptyParents},areaIdentity),"area deletion still rejects empty parent arrays in the native after-image");
         Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.RetainedReferencesMatch(new[]{nullParents},new[]{emptyParents}),"native after-image still requires valid parent mesh layout");
         rewrittenRow.m_NodePositions[0]=new float3(float.NaN);Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},new[]{rewrittenRow},areaIdentity),"nonfinite serialized polygon refused");
         rewrittenRow.m_NodePositions[0]=new float3(1);rewrittenRow.m_ParentMeshes=new[]{-1};Check(!MW.EditorTools.Modules.BulldozerRecovery.AreaRemovalPolicy.ReferencesAfterRemoval(new[]{targetRow,retainedRow},new[]{rewrittenRow},areaIdentity),"invalid serialized parent mesh shape refused");

@@ -17,8 +17,9 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var expected=entry.Network.Items.AsEnumerable();var live=actual.Items.AsEnumerable();
             BoundCompanions areas=null;
             if(entry.CompanionMap!=null){
-                areas=CaptureBoundCompanions(entry.Owner,true,true);
-                if(!AreasMatch(entry.Areas,entry.Owner)||!MapAreaLanes(entry.CompanionMap,areas,mapping,false,true,false))return false;
+                areas=entry.DirectBoundDeletion?CaptureAreaReferenceView(entry.CompanionMap,entry.Owner,true):CaptureBoundCompanions(entry.Owner,true,true);
+                if((!entry.DirectBoundDeletion&&!AreasMatch(entry.Areas,entry.Owner))||
+                    !MapAreaLanes(entry.CompanionMap,areas,mapping,false,true,false,terrainAreas:areas.NativeAreas))return false;
                 expected=expected.Concat(entry.CompanionMap.AreaLanes.Values.SelectMany(g=>g.Items));
                 live=live.Concat(areas.AreaLanes.Values.SelectMany(g=>g.Items));
             }
@@ -34,17 +35,21 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 w=>{if(w.Local)em.SetComponentData(w.Id,w.AfterLocal);if(w.Seed)em.SetComponentData(w.Id,w.AfterSeed);},
                 w=>{if(w.Local)em.SetComponentData(w.Id,w.BeforeLocal);if(w.Seed)em.SetComponentData(w.Id,w.BeforeSeed);});
             if(!applied)return false;
-            if(entry.CompanionMap!=null&&!MapAreaLanes(entry.CompanionMap,CaptureBoundCompanions(entry.Owner,true),new Dictionary<Entity,Entity>(rootMap),true,true,true))return false;
+            if(entry.CompanionMap!=null){
+                var finalAreas=entry.DirectBoundDeletion?CaptureAreaReferenceView(entry.CompanionMap,entry.Owner,false):CaptureBoundCompanions(entry.Owner,true);
+                if(!MapAreaLanes(entry.CompanionMap,finalAreas,new Dictionary<Entity,Entity>(rootMap),true,true,true,terrainAreas:finalAreas.NativeAreas))return false;
+            }
             if(writes.Any(w=>w.Local))Mod.Log.Info("Bound lane/network finite local caches restored after complete live graph preflight: "+writes.Count(w=>w.Local));
             return true;
         }
         private bool RollbackPropsUnchanged(NetworkEntry entry){
-            var actual=MatchForest(entry.Props,CaptureAreaProps(entry.Owner));if(actual==null)return false;
+            var actual=MatchForest(entry.Props,CaptureAreaProps(entry.Owner,groundProof:entry.DirectBoundDeletion,nativeNetworkCompanion:entry.DirectBoundDeletion));if(actual==null)return false;
             for(int g=0;g<entry.Props.Length;g++){
                 if(entry.Props[g].Length!=actual[g].Length)return false;
                 for(int n=0;n<entry.Props[g].Length;n++){
                     var e=entry.Props[g][n];var a=actual[g][n];var local=e.Local;
-                    if(n==0)local.m_PrefabSubIndex=BoundDescriptorIndex.ResolveNative(entry.Asset.GetComponent<ObjectSubObjects>()?.m_SubObjects,e.Prefab,e.Local,entry.Transform,e.Data.Transform);
+                    if(n==0)local.m_PrefabSubIndex=NetworkCompanionIndex(entry,e,a);
+                    if(!Nullable.Equals(e.Quantity,a.Quantity))return false;
                     if(e.Parent!=a.Parent||e.Depth!=a.Depth||!ReferenceEquals(e.Prefab,a.Prefab)||!SameNestedPlacement(e,a)||!local.Equals(a.Local)||e.HasSurface!=a.HasSurface||e.HasColor!=a.HasColor||e.HasDecoration!=a.HasDecoration||e.HasPlant!=a.HasPlant||e.HasTree!=a.HasTree||!e.Data.Matches(new MainPropData(e.Data.Transform,e.Data.Seed,a.Data.Surface,e.Data.Colours,a.Data.CustomColours)))return false;
                 }
             }
@@ -56,7 +61,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             try{
                 if(!NetworkOwnerValid(entry)||!entry.Before.Matches(entry.Asset)||entry.References.Any(p=>!NestedReferenceMatches(p.Key,p.Value)))return false;
                 if(!RollbackPropsUnchanged(entry))return false;
-                var rollback=new NetworkEntry{RollbackOf=entry,Asset=entry.Asset,Owner=entry.Owner,OwnerPrefab=entry.OwnerPrefab,Target=entry.Target,TargetPrefab=entry.TargetPrefab,Lane=entry.Lane,
+                var rollback=new NetworkEntry{RollbackOf=entry,Asset=entry.Asset,Owner=entry.Owner,OwnerPrefab=entry.OwnerPrefab,Target=entry.Target,TargetPrefab=entry.TargetPrefab,Lane=entry.Lane,DirectBoundDeletion=entry.DirectBoundDeletion,
                     Before=entry.After,After=entry.Before,Network=entry.AfterNetwork,Props=entry.AfterProps??entry.Props,Areas=entry.Areas,Effects=entry.Effects,References=entry.References,Transform=entry.Transform,CompanionMap=entry.CompanionMap};
                 Mod.Log.Warn("Fence Undo failed; attempting guarded recovery of the recorded deleted-fence state: "+reason);
                 StartBoundRestoration(rollback,true);return networkPending==rollback;

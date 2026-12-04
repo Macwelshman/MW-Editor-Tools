@@ -7,10 +7,12 @@ namespace MW.EditorTools.Services {
             action=value;frame=now;return true;
         }
         internal void Cancel(){action=-1;}
-        internal void Drain(int now,bool valid,Action<int> execute) {
+        internal void Drain(int now,bool valid,Action<int> execute,bool waiting=false,int maxAge=3) {
             if(action==-1 || now<=frame)return;
-            var value=action;var age=now-frame;Cancel();
-            if(valid && age<=3)execute(value);
+            var age=now-frame;
+            if(valid && waiting && age<=maxAge)return;
+            var value=action;Cancel();
+            if(valid && !waiting && age<=maxAge)execute(value);
         }
     }
 }

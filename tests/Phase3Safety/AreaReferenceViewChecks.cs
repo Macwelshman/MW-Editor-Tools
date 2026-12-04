@@ -11,15 +11,17 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
    internal Entity Original;internal AreaPrefab Prefab;internal Game.Areas.Node[] Nodes;internal LocalNodeCache[] Local;internal int Metadata;
    internal AreaImage WithLocal(LocalNodeCache[] value){var copy=(AreaImage)MemberwiseClone();copy.Local=value;return copy;}
   }
-  private class BoundCompanions {internal AreaImage[] Areas;}
+  private class BoundCompanions {internal AreaImage[] Areas;internal AreaImage[] NativeAreas=null;}
   private class Payload {internal ObjectSubAreaInfo[] Rows;internal bool Valid=true;internal bool Matches(PrefabBase asset)=>Valid;}
-  private class NetworkEntry {internal object BoundRecord;internal bool MarkerMove;internal AreaCompanionNetwork Network;internal NestedNode[][] Props;internal bool AreaMove=true;internal BoundCompanions CompanionMap;internal Payload Before;internal PrefabBase Asset;internal Game.Objects.Transform Transform;}
+  private class NetworkEntry {internal object BoundRecord;internal object RollbackOf=null;internal bool DirectBoundDeletion=false;internal bool MarkerMove;internal AreaCompanionNetwork Network;internal NestedNode[][] Props;internal bool AreaMove=true;internal BoundCompanions CompanionMap;internal Payload Before;internal PrefabBase Asset;internal Game.Objects.Transform Transform;}
   private bool networkRestoring=true,ownerValid=true;private NetworkEntry networkPending;private AreaImage[] liveAreas;
+  private int networkFrame=0;
+  private bool NormalizeNetworkDeletionAreas(NetworkEntry entry,BoundCompanions actual)=>throw new Exception("Area-move fixture entered the direct bound-deletion path.");
   private BoundCompanions CaptureBoundCompanions(Entity owner,bool lanes,bool invalid)=>new BoundCompanions{Areas=liveAreas};
   private bool NetworkOwnerValid(NetworkEntry entry)=>ownerValid;
   private static T[] NetworkRows<T>(Payload image,string key)=>image.Rows as T[];
   private static bool AreaEqual(AreaImage a,AreaImage b)=>ReferenceEquals(a.Prefab,b.Prefab)&&a.Metadata==b.Metadata&&AreaGeometry.Matches(a.Nodes,a.Local,b.Nodes,b.Local);
-  private bool MapAreaLanes(BoundCompanions expected,BoundCompanions actual,Dictionary<Entity,Entity> map,bool seeds,bool native,bool strictLocal)=>true;
+  private bool MapAreaLanes(BoundCompanions expected,BoundCompanions actual,Dictionary<Entity,Entity> map,bool seeds,bool native,bool strictLocal,bool explain=false,AreaImage[] terrainAreas=null)=>true;
   internal static int RunAreaReferenceChecks(){
    int checks=0;void Check(bool ok,string label){if(!ok)throw new Exception("Area reference view: "+label);checks++;}
    void Refuse(Action action,string label){try{action();}catch(NotSupportedException){checks++;return;}throw new Exception("Area reference view: "+label);}
@@ -55,3 +57,5 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
   }
  }
 }
+
+namespace UnityEngine { internal static class Time { internal static int frameCount=>0; } }

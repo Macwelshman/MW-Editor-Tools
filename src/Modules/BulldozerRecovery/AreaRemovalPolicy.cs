@@ -10,7 +10,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         // AreaImage checks. SaveInstance may rewrite surface polygon descriptors.
         internal static bool ReferencesAfterRemoval(ObjectSubAreaInfo[] before,ObjectSubAreaInfo[] after,AreaPrefab target) {
             if(before==null||after==null||before.Length!=after.Length+1||ReferenceEquals(target,null))return false;
-            if(before.Concat(after).Any(row=>!ValidRow(row)))return false;
+            if(before.Any(row=>!ValidRetainedSource(row))||after.Any(row=>!ValidRow(row)))return false;
             int removed=Array.FindIndex(before,row=>ReferenceEquals(row.m_AreaPrefab,target));
             if(removed<0)return false;
             var remaining=before.Where((row,i)=>i!=removed).Select(row=>row.m_AreaPrefab).ToList();

@@ -224,13 +224,13 @@ namespace MW.EditorTools.Modules.Targeting
                 state.hoverIsSelected = selection.HasHover && selection.HasSelected && selection.Hover == selection.Selected;
                 state.owner = context.Asset?.name ?? "";
                 state.status = pendingClick!=Entity.Null ? "Confirming the clicked element. Copy/Replace will use it once the same hit is stable." : hit == Entity.Null ? reason : selection.HasSelected ? "Panel buttons use cyan selection; viewport shortcuts use gold hover. Return to native Select for moving or deleting." :
-                    "Gold hover is the shortcut target. Click for panel selection and Undo eligibility.";
+                    "Gold hover is the shortcut target. Click to select the element in the panel.";
                 var target = selection.HasSelected ? selection.Selected : hit;
                 if (target != Entity.Null && (target != feedbackTarget || feedbackSelected != selection.HasSelected))
                 {
                     ClearNativeHighlights();
                     feedbackTarget = target; feedbackSelected = selection.HasSelected;
-                    state.feedback = recovery?.TargetUndoFeedback(target, selection.HasSelected) ?? "MW Undo is unavailable in this session.";
+                    state.feedback = string.Empty;
                 }
                 if (target == Entity.Null) { feedbackTarget = Entity.Null; state.feedback = ""; }
                 DrawHighlights(inputDeps);

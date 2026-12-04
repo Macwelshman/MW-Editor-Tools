@@ -153,8 +153,7 @@ namespace MW.EditorTools.Modules.DeletionProtection
             if (!prefab.components.Any(c => ReferenceEquals(c, component))) return false;
             var selection = inspector.selectedObject;
             var parentObject = parent.GetValue(inspector);
-            if (!ReferenceEquals(selection, prefab) && !ReferenceEquals(parentObject, prefab) &&
-                !(selection is ComponentBase selected && ReferenceEquals(selected.prefab, prefab)))
+            if (!OwnsComponentPrefab(selection, parentObject, prefab))
                 throw new InvalidOperationException("Component does not belong to the current inspector context.");
             var closure = Closure(component, prefab);
             if (!closure.Contains(component.GetType())) throw new InvalidOperationException("Invalid dependency closure.");
@@ -179,6 +178,17 @@ namespace MW.EditorTools.Modules.DeletionProtection
             return false;
         }
 
+        private static bool OwnsComponentPrefab(object selection, object parentObject, PrefabBase prefab)
+        {
+            if (selection is ObjectMeshInfo mesh)
+                return ReferenceEquals(mesh.m_Mesh, prefab) &&
+                    parentObject is ObjectGeometryPrefab geometry && geometry.m_Meshes != null &&
+                    geometry.m_Meshes.Any(entry => ReferenceEquals(entry, mesh));
+
+            return ReferenceEquals(selection, prefab) || ReferenceEquals(parentObject, prefab) ||
+                (selection is ComponentBase selected && ReferenceEquals(selected.prefab, prefab));
+        }
+
         private Type[] Closure(ComponentBase component, PrefabBase prefab) =>
             ((Type[])collect.Invoke(null, new object[] { component.GetType(), prefab }))
                 .OrderBy(t => t.AssemblyQualifiedName, StringComparer.Ordinal).ToArray();
@@ -198,6 +208,7 @@ namespace MW.EditorTools.Modules.DeletionProtection
                 ReferenceEquals(request.Component.prefab, request.Prefab) &&
                 ReferenceEquals(request.Inspector.selectedObject, request.Selection) &&
                 ReferenceEquals(parent.GetValue(request.Inspector), request.Parent) &&
+                OwnsComponentPrefab(request.Selection, request.Parent, request.Prefab) &&
                 request.Prefab.components.SequenceEqual(request.Components, ReferenceComparer.Instance) &&
                 Closure(request.Component, request.Prefab).SequenceEqual(request.Closure) &&
                 Harmony.GetPatchInfo(remove)?.Owners.All(KnownOwner) == true;

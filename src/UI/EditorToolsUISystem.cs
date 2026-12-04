@@ -8,6 +8,7 @@ using MW.EditorTools.Modules.Probability;
 using MW.EditorTools.Modules.AssetOverview;
 using MW.EditorTools.Services;
 using MW.EditorTools.Settings;
+using Unity.Entities;
 using UnityEngine;
 using UnityEngine.InputSystem;
 namespace MW.EditorTools.UI
@@ -19,6 +20,14 @@ namespace MW.EditorTools.UI
         private ListRecovery recovery;
         private ComponentConfirmation confirmation;
         private ValueBinding<string> binding;
+        private ValueBinding<int> endToEndBinding;
+        internal MW.EditorTools.Modules.LinePlacement.EndToEndPlacement EndToEnd { get; set; }
+        internal void GetGroundPlacementLookups(out ComponentLookup<Game.Prefabs.PlaceableObjectData> placeables,
+            out ComponentLookup<Game.Prefabs.ObjectGeometryData> geometry)
+        {
+            placeables=GetComponentLookup<Game.Prefabs.PlaceableObjectData>(true);
+            geometry=GetComponentLookup<Game.Prefabs.ObjectGeometryData>(true);
+        }
         private bool visible, typing = true;
         private float heartbeat = -100;
         private string published;
@@ -45,6 +54,11 @@ namespace MW.EditorTools.UI
         protected override void OnCreate() {
             base.OnCreate();
             AddBinding(binding = new ValueBinding<string>("mwEditorTools", "state", "{}"));
+            AddBinding(endToEndBinding = new ValueBinding<int>("mwEditorTools", "endToEnd", 0));
+            AddBinding(new TriggerBinding("mwEditorTools", "toggleEndToEnd", () =>
+            {
+                if (context?.EditorAvailable == true && !context.DialogBusy) EndToEnd?.Toggle();
+            }));
             AddBinding(new TriggerBinding<string>("mwEditorTools", "command", Command));
             AddBinding(new TriggerBinding<string>("mwEditorTools", "setting", Setting));
             AddBinding(new TriggerBinding<string>("mwEditorTools", "windowPosition", PositionChanged));
@@ -76,6 +90,7 @@ namespace MW.EditorTools.UI
                 case "probabilityOpen": probabilityVisible = true; break;
                 case "probabilityClose": probabilityVisible = false; break;
                 case string request when request.StartsWith("probabilityApply|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityPreserveAge|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityCopy|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityReplaceAll|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityRestore|", StringComparison.Ordinal):
@@ -126,6 +141,7 @@ namespace MW.EditorTools.UI
         protected override void OnUpdate() {
             base.OnUpdate();
             if(options == null) return;
+            endToEndBinding.Update(context.EditorAvailable && !context.DialogBusy ? EndToEnd?.UiState() ?? 0 : 0);
             browserShortcuts.Update(World,UnityEngine.Time.frameCount,BrowserDispatchAllowed());
             var keyboard = Keyboard.current;
             if(keyboard != null) {
@@ -182,9 +198,9 @@ namespace MW.EditorTools.UI
                 Mod.Log.Info("MW Editor Tools: shared UI available = " + available + "; inspector present = " + (context.Inspector != null) + "; inspector enabled = " + (context.Inspector != null && context.Inspector.Enabled));
             }
             var state = new State {
-                available = available, visible = visible, asset = recovery?.ActiveAssetName ?? "No asset selected", canArmBulldozerTest = recovery?.CanArmBulldozerTest==true, canArmMainTest = recovery?.CanArmMainTest==true,
-                bulldozerDiagnostic = recovery?.BulldozerDiagnostic ?? "Bulldozer diagnostic unavailable", nestedHistoryEnabled = recovery?.NestedHistoryEnabled==true, mainHistoryEnabled = recovery?.MainHistoryEnabled==true,
-                status = recovery != null ? recovery.Status : "List recovery unavailable", undo = recovery?.UndoCount ?? 0, redo = recovery?.RedoCount ?? 0,
+                available = available, visible = visible, asset = recovery?.ActiveAssetName ?? context.Asset?.name ?? "No asset selected", canArmBulldozerTest = recovery?.CanArmBulldozerTest==true, canArmMainTest = recovery?.CanArmMainTest==true,
+                bulldozerDiagnostic = recovery?.BulldozerDiagnostic ?? "MW Undo and Redo are disabled in this build.", nestedHistoryEnabled = recovery?.NestedHistoryEnabled==true, mainHistoryEnabled = recovery?.MainHistoryEnabled==true,
+                status = recovery != null ? recovery.Status : "MW Undo and Redo are disabled in this build.", undo = recovery?.UndoCount ?? 0, redo = recovery?.RedoCount ?? 0,
                 undoTarget = recovery?.UndoTarget, redoTarget = recovery?.RedoTarget,
                 canUndo = context.EditorAvailable && recovery != null && recovery.CanUndo, canRedo = context.EditorAvailable && recovery != null && recovery.CanRedo,
                 protectedComponents = confirmation != null && confirmation.ProtectionInstalled, installedRecovery = recovery != null && recovery.RecoveryInstalled,

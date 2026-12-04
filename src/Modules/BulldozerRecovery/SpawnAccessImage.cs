@@ -54,29 +54,65 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(!PositionEqual(expected.m_StartCurvePos,actual.m_StartCurvePos,EntityReferenceMap.IsReversed(map,Route.m_StartLane))||!PositionEqual(expected.m_EndCurvePos,actual.m_EndCurvePos,EntityReferenceMap.IsReversed(map,Route.m_EndLane)))return false;
             expected.m_StartCurvePos=actual.m_StartCurvePos;expected.m_EndCurvePos=actual.m_EndCurvePos;return expected.Equals(actual);
         }
-        internal SpawnAccessImage AfterAreaDeletion(SpawnAccessImage after,HashSet<Entity> removedLanes,HashSet<Entity> retainedLanes,Dictionary<Entity,Entity> map){
+        internal SpawnAccessImage AfterNetworkRebuild(SpawnAccessImage live,Dictionary<Entity,Entity> map,
+            Func<Game.Net.Curve,float,Game.Net.Curve,float,bool> samePoint){
+            if(live==null||map==null||Matches(live,map))return this;
+            var copy=(SpawnAccessImage)MemberwiseClone();
+            if(HasSpawn&&(!Position(Spawn.m_ConnectedLane1,Spawn.m_CurvePosition1,live.Spawn.m_ConnectedLane1,live.Spawn.m_CurvePosition1,out copy.Spawn.m_CurvePosition1)||
+                !Position(Spawn.m_ConnectedLane2,Spawn.m_CurvePosition2,live.Spawn.m_ConnectedLane2,live.Spawn.m_CurvePosition2,out copy.Spawn.m_CurvePosition2)))return this;
+            if(HasAccess&&!Position(Access.m_Lane,Access.m_CurvePos,live.Access.m_Lane,live.Access.m_CurvePos,out copy.Access.m_CurvePos))return this;
+            if(HasRoute&&(!Position(Route.m_StartLane,Route.m_StartCurvePos,live.Route.m_StartLane,live.Route.m_StartCurvePos,out copy.Route.m_StartCurvePos)||
+                !Position(Route.m_EndLane,Route.m_EndCurvePos,live.Route.m_EndLane,live.Route.m_EndCurvePos,out copy.Route.m_EndCurvePos)))return this;
+            return copy.Matches(live,map)?copy:this;
+
+            bool Position(Entity lane,float oldPosition,Entity newLane,float newPosition,out float projected){
+                projected=oldPosition;
+                if(EntityReferenceMap.Resolve(lane,map)!=newLane)return false;
+                if(PositionEqual(MappedPosition(lane,oldPosition,map),newPosition,EntityReferenceMap.IsReversed(map,lane)))return true;
+                if(!map.ContainsKey(lane)||!Finite(oldPosition)||!Finite(newPosition)||oldPosition<0||oldPosition>1||newPosition<0||newPosition>1)return false;
+                var original=References.SingleOrDefault(r=>r.Id==lane);
+                var rebuilt=live.References.SingleOrDefault(r=>r.Id==newLane);
+                if(original==null||rebuilt==null||!original.HasLane||!original.HasCurve||!rebuilt.HasCurve||
+                    !original.Matches(rebuilt,map)||!samePoint(original.Curve,oldPosition,rebuilt.Curve,newPosition))return false;
+                projected=MappedPosition(lane,newPosition,map);
+                return true;
+            }
+        }
+        internal SpawnAccessImage AfterAreaDeletion(SpawnAccessImage after,HashSet<Entity> removedLanes,HashSet<Entity> retainedLanes,Dictionary<Entity,Entity> map,HashSet<Entity> regeneratedCurves=null,Func<Game.Net.Curve,float,Game.Net.Curve,float,bool> samePoint=null){
             if(after==null)return null;
             bool Position(float value)=>Finite(value)&&value>=0&&value<=1;
             if(HasSpawn&&(!Position(after.Spawn.m_CurvePosition1)||!Position(after.Spawn.m_CurvePosition2))||HasAccess&&!Position(after.Access.m_CurvePos)||HasRoute&&(!Position(after.Route.m_StartCurvePos)||!Position(after.Route.m_EndCurvePos)))return null;
             var copy=(SpawnAccessImage)MemberwiseClone();var changed=new HashSet<Entity>();
-            if(HasSpawn&&(Spawn.m_ConnectedLane1!=after.Spawn.m_ConnectedLane1||Spawn.m_CurvePosition1!=after.Spawn.m_CurvePosition1)){
-                if(!removedLanes.Contains(Spawn.m_ConnectedLane1)||(after.Spawn.m_ConnectedLane1!=Entity.Null&&!retainedLanes.Contains(after.Spawn.m_ConnectedLane1)))return null;
+            bool Reprojected(Entity oldLane,float oldPosition,Entity newLane,float newPosition){
+                if(oldLane!=newLane||samePoint==null||regeneratedCurves==null||!regeneratedCurves.Contains(oldLane))return false;
+                var original=References.SingleOrDefault(r=>r.Id==oldLane);
+                var live=after.References.SingleOrDefault(r=>r.Id==newLane);
+                if(original==null||live==null||!original.HasCurve||!live.HasCurve)return false;
+                var projected=original.DetachedCopy();projected.Curve=live.Curve;
+                if(!projected.Matches(live,map))return false;
+                return samePoint(original.Curve,oldPosition,live.Curve,newPosition);
+            }
+            bool Connection(Entity oldLane,float oldPosition,Entity newLane,float newPosition)=>
+                removedLanes.Contains(oldLane)&&(newLane==Entity.Null||retainedLanes.Contains(newLane))||
+                Reprojected(oldLane,oldPosition,newLane,newPosition);
+            if(HasSpawn&&(Spawn.m_ConnectedLane1!=after.Spawn.m_ConnectedLane1||Spawn.m_CurvePosition1!=after.Spawn.m_CurvePosition1||regeneratedCurves?.Contains(Spawn.m_ConnectedLane1)==true)){
+                if(!Connection(Spawn.m_ConnectedLane1,Spawn.m_CurvePosition1,after.Spawn.m_ConnectedLane1,after.Spawn.m_CurvePosition1))return null;
                 changed.Add(Spawn.m_ConnectedLane1);copy.Spawn.m_ConnectedLane1=after.Spawn.m_ConnectedLane1;copy.Spawn.m_CurvePosition1=after.Spawn.m_CurvePosition1;
             }
-            if(HasSpawn&&(Spawn.m_ConnectedLane2!=after.Spawn.m_ConnectedLane2||Spawn.m_CurvePosition2!=after.Spawn.m_CurvePosition2)){
-                if(!removedLanes.Contains(Spawn.m_ConnectedLane2)||(after.Spawn.m_ConnectedLane2!=Entity.Null&&!retainedLanes.Contains(after.Spawn.m_ConnectedLane2)))return null;
+            if(HasSpawn&&(Spawn.m_ConnectedLane2!=after.Spawn.m_ConnectedLane2||Spawn.m_CurvePosition2!=after.Spawn.m_CurvePosition2||regeneratedCurves?.Contains(Spawn.m_ConnectedLane2)==true)){
+                if(!Connection(Spawn.m_ConnectedLane2,Spawn.m_CurvePosition2,after.Spawn.m_ConnectedLane2,after.Spawn.m_CurvePosition2))return null;
                 changed.Add(Spawn.m_ConnectedLane2);copy.Spawn.m_ConnectedLane2=after.Spawn.m_ConnectedLane2;copy.Spawn.m_CurvePosition2=after.Spawn.m_CurvePosition2;
             }
-            bool Connection(Entity oldLane,Entity newLane)=>removedLanes.Contains(oldLane)&&(newLane==Entity.Null||retainedLanes.Contains(newLane));
-            if(HasAccess&&(Access.m_Lane!=after.Access.m_Lane||Access.m_CurvePos!=after.Access.m_CurvePos)){
-                if(!Connection(Access.m_Lane,after.Access.m_Lane))return null;changed.Add(Access.m_Lane);copy.Access.m_Lane=after.Access.m_Lane;copy.Access.m_CurvePos=after.Access.m_CurvePos;
+            if(HasAccess&&(Access.m_Lane!=after.Access.m_Lane||Access.m_CurvePos!=after.Access.m_CurvePos||regeneratedCurves?.Contains(Access.m_Lane)==true)){
+                if(!Connection(Access.m_Lane,Access.m_CurvePos,after.Access.m_Lane,after.Access.m_CurvePos))return null;changed.Add(Access.m_Lane);copy.Access.m_Lane=after.Access.m_Lane;copy.Access.m_CurvePos=after.Access.m_CurvePos;
             }
-            if(HasRoute&&(Route.m_StartLane!=after.Route.m_StartLane||Route.m_StartCurvePos!=after.Route.m_StartCurvePos)){
-                if(!Connection(Route.m_StartLane,after.Route.m_StartLane))return null;changed.Add(Route.m_StartLane);copy.Route.m_StartLane=after.Route.m_StartLane;copy.Route.m_StartCurvePos=after.Route.m_StartCurvePos;
+            if(HasRoute&&(Route.m_StartLane!=after.Route.m_StartLane||Route.m_StartCurvePos!=after.Route.m_StartCurvePos||regeneratedCurves?.Contains(Route.m_StartLane)==true)){
+                if(!Connection(Route.m_StartLane,Route.m_StartCurvePos,after.Route.m_StartLane,after.Route.m_StartCurvePos))return null;changed.Add(Route.m_StartLane);copy.Route.m_StartLane=after.Route.m_StartLane;copy.Route.m_StartCurvePos=after.Route.m_StartCurvePos;
             }
-            if(HasRoute&&(Route.m_EndLane!=after.Route.m_EndLane||Route.m_EndCurvePos!=after.Route.m_EndCurvePos)){
-                if(!Connection(Route.m_EndLane,after.Route.m_EndLane))return null;changed.Add(Route.m_EndLane);copy.Route.m_EndLane=after.Route.m_EndLane;copy.Route.m_EndCurvePos=after.Route.m_EndCurvePos;
+            if(HasRoute&&(Route.m_EndLane!=after.Route.m_EndLane||Route.m_EndCurvePos!=after.Route.m_EndCurvePos||regeneratedCurves?.Contains(Route.m_EndLane)==true)){
+                if(!Connection(Route.m_EndLane,Route.m_EndCurvePos,after.Route.m_EndLane,after.Route.m_EndCurvePos))return null;changed.Add(Route.m_EndLane);copy.Route.m_EndLane=after.Route.m_EndLane;copy.Route.m_EndCurvePos=after.Route.m_EndCurvePos;
             }
+
             if(changed.Count==0)return null;
             var refs=new List<Reference>();
             foreach(var target in copy.Targets()){

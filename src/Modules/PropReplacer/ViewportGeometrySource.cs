@@ -32,8 +32,24 @@ namespace MW.EditorTools.Modules.PropReplacer {
             if(row==null||ReferenceEquals(prefab,null)||!ReferenceEquals(row.m_AreaPrefab,prefab)||positions==null||cache==null||cache.Length!=positions.Length||
                 row.m_NodePositions==null||row.m_NodePositions.Length!=positions.Length||
                 (hasParentMeshes&&parentMeshes.Length!=positions.Length))return false;
-            for(int i=0;i<positions.Length;i++)if(!Near(row.m_NodePositions[i],positions[i])||(hasParentMeshes?parentMeshes[i]:-1)!=cache[i].m_ParentMesh)return false;
-            return true;
+            // Native placement can rotate the starting vertex and conform height to terrain.
+            // The cache must still identify each saved vertex and live X/Z must agree.
+            for(int start=0;start<positions.Length;start++) {
+                bool matches=true;
+                for(int i=0;i<positions.Length;i++) {
+                    int live=(start+i)%positions.Length;
+                    var saved=row.m_NodePositions[i];
+                    var projected=positions[live];
+                    if((hasParentMeshes?parentMeshes[i]:-1)!=cache[live].m_ParentMesh||
+                       (!Near(saved,projected)&&(!Near(saved,cache[live].m_Position)||
+                         !Near(new float3(saved.x,0,saved.z),new float3(projected.x,0,projected.z))))) {
+                        matches=false;
+                        break;
+                    }
+                }
+                if(matches)return true;
+            }
+            return false;
         }
         internal static Bezier4x3 Curve(Bezier4x3 world,Bezier4x3? cache,Game.Objects.Transform owner)=>new Bezier4x3 {
             a=Project(world.a,owner,cache.HasValue?(float3?)cache.Value.a:null),

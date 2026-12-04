@@ -10,19 +10,19 @@ import {registerViewportRowHighlight} from "./viewport-row-highlight";
 import {registerComponentHeadings} from "./component-headings";
 import {PropReplacerContent,ReplaceViewportHint,Targeting} from "./prop-replacer";
 import {registerReplaceToolMode} from "./replace-tool-mode";
+import {registerEndToEnd} from "./end-to-end";
 import launcherIcon from "./assets/mw-editor-tools.png";
 import {launcherLeft} from "./launcher-position";
 import "./style.scss";
 import {TabErrorBoundary} from "./tab-error-boundary";
 import {editorToolsState} from "./editor-tools-state";
-type Options = {confirmation:boolean; recovery:boolean; shortcuts:boolean; inspectorControls:boolean; historyDepth:number; undoKey:string; redoKey:string; undoModifiers:number; redoModifiers:number; windowX:number; windowY:number};
-type State = {overview?:OverviewState;probability?:ProbabilityState;targeting?:Targeting;available:boolean;visible:boolean;asset:string;status:string;bulldozerDiagnostic:string;undo:number;redo:number;undoTarget:string;redoTarget:string;canArmMainTest:boolean;canArmBulldozerTest:boolean;nestedHistoryEnabled:boolean;mainHistoryEnabled:boolean;canUndo:boolean;canRedo:boolean;recent:string[];positionRevision:number;settings:Options;protectedComponents:boolean;installedRecovery:boolean};
+type Options = {confirmation:boolean; windowX:number; windowY:number};
+type State = {overview?:OverviewState;probability?:ProbabilityState;targeting?:Targeting;available:boolean;visible:boolean;asset:string;positionRevision:number;settings:Options;protectedComponents:boolean};
 const binding = editorToolsState;
 const width = bindValue<number>("editorHierarchy","width",500);
 const command = (value:string) => trigger("mwEditorTools","command",value);
-const shortcutLabel = (mask:number,key:string) => [mask&1?"Ctrl":"",mask&2?"Shift":"",mask&4?"Alt":"",mask&8?"Windows":"",key].filter(Boolean).join("+");
 const tabs = ["Replace","Components","Colors","Tools"];
-type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;replaceFoliage:number;replaceProps:number;values?:number[];copied?:number|null;writable:boolean;canRestore:boolean};
+type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;replaceFoliage:number;replaceProps:number;preserveAge:number;values?:number[];copied?:number|null;writable:boolean;canRestore:boolean};
 
 type ToolSection = "probability"|"overview";
 type OverviewState = {
@@ -154,6 +154,8 @@ function ProbabilityContent({state}: {state?:ProbabilityState}) {
             <div className="mw-tools-actions">
                 <Button className={classes.button} theme={theme} data-primary={true}
                     disabled={!state?.writable||count===0} onSelect={()=>command(`probabilityApply|${state!.revision}|${types}|${count}`)}>Set to 100%</Button>
+                <Button className={classes.button} theme={theme} disabled={!state?.writable||!state.preserveAge}
+                    onSelect={()=>command(`probabilityPreserveAge|${state!.revision}|${state!.preserveAge}`)}>Preserve Age on All Foliage</Button>
                 <Button className={classes.button} theme={theme} disabled={!state?.writable||replaceCount===0}
                     onSelect={()=>command(`probabilityReplaceAll|${state!.revision}|${types}|${replaceCount}`)}>Replace all{replaceCount>0?` (${replaceCount})`:""}</Button>
                 <Button className={classes.button} theme={theme} disabled={!state?.canRestore}
@@ -260,13 +262,12 @@ function Tools() {
     if(!state.available || !state.settings) return null;
     const theme = getModule("game-ui/editor/themes/editor-button.module.scss","classes");
     const buttonClasses = getModule("game-ui/editor/widgets/button/button.module.scss","classes");
-    const button = (label:string,action:()=>void,disabled=false) => <Button className={buttonClasses.button} theme={theme} onSelect={action} disabled={disabled}>{label}</Button>;
     return <>
         {state.visible && <NativePanel key={state.positionRevision} className="mw-tools-panel"
             onTitleClose={()=>command("close")}
             initialPosition={{x:state.settings.windowX,y:state.settings.windowY}}
             onPositionChange={position=>trigger("mwEditorTools","windowPosition",JSON.stringify({...position,revision:state.positionRevision}))}
-            header={<div className="mw-tools-heading"><span>MW Editor Tools</span><div className="mw-tools-header-actions"><Tooltip tooltip={`${shortcutLabel(state.settings.undoModifiers,state.settings.undoKey)} · Undo the last supported replacement, move, node edit or deletion. ${state.canUndo?"Ready to undo.":state.status||state.bulldozerDiagnostic||"No supported action to undo."}`}><div>{button("Undo",()=>command("undo"),!state.canUndo)}</div></Tooltip></div></div>}>
+            header={<span>MW Editor Tools</span>}>
             <div className="mw-tools-body">
                 <div className="mw-tools-tabs" role="tablist" aria-label="Editor tools">{tabs.map((name,index)=><Button key={name} id={`mw-tools-tab-${index}`} role="tab" aria-selected={tab===name} aria-controls="mw-tools-section" theme={theme} selected={tab===name} onSelect={()=>setTab(name)}>{name}</Button>)}</div>
                 <div className="mw-tools-section" id="mw-tools-section" role="tabpanel" aria-labelledby={`mw-tools-tab-${tabs.indexOf(tab)}`}>
@@ -292,7 +293,7 @@ function Tools() {
         </NativePanel>}
     </>;
 }
-const register:ModRegistrar = registry => {registerWorkspaceSaveAll(registry);registerComponentHeadings(registry);registerViewportRowHighlight(registry);registerReplaceToolMode(registry);registry.append("Editor",Launcher);registry.append("Editor",Tools);registry.append("Editor",ReplaceViewportHint);};
+const register:ModRegistrar = registry => {registerWorkspaceSaveAll(registry);registerComponentHeadings(registry);registerViewportRowHighlight(registry);registerReplaceToolMode(registry);registerEndToEnd(registry);registry.append("Editor",Launcher);registry.append("Editor",Tools);registry.append("Editor",ReplaceViewportHint);};
 export const hasCSS = true;
 export default register;
 

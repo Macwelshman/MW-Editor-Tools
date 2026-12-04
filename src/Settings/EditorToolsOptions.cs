@@ -10,8 +10,6 @@ using MW.EditorTools.Modules.DeletionProtection;
 namespace MW.EditorTools.Settings
 {
     [SettingsUIKeyboardAction("HideUI", ActionType.Button)]
-    [SettingsUIKeyboardAction("Undo", ActionType.Button)]
-    [SettingsUIKeyboardAction("Redo", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserBuildings", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserProps", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserFoliage", ActionType.Button)]
@@ -20,40 +18,33 @@ namespace MW.EditorTools.Settings
     [SettingsUIKeyboardAction("BrowserSurfaces", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserLights", ActionType.Button)]
     [SettingsUITabOrder("KeyboardShortcuts", "Tools", "Environment")]
-    [SettingsUIGroupOrder("Interface", "RecoveryShortcuts", "Browser", "Recovery", "Window", "EnvironmentToggle", "Preset")]
-    [SettingsUIShowGroupName("Interface", "RecoveryShortcuts", "Browser", "Recovery", "Window", "Preset")]
+    [SettingsUIGroupOrder("Interface", "Browser", "Recovery", "Window", "EnvironmentToggle", "Preset")]
+    [SettingsUIShowGroupName("Interface", "Browser", "Recovery", "Window", "Preset")]
     public sealed class EditorToolsOptions : ModSetting
     {
         private readonly EditorToolsSettings current;
         private readonly ListRecovery recovery;
         private readonly Action resetPosition;
         private readonly EnvironmentSettings environment;
-        private readonly ProxyBinding undoTemplate, redoTemplate, hideUITemplate;
+        private readonly ProxyBinding hideUITemplate;
         private readonly ProxyBinding[] browserTemplates;
-        internal const string Help = "Undo the last supported action with Ctrl+Z. Apply saves edited options.";
         internal EditorToolsOptions(IMod mod, EditorToolsSettings settings, ListRecovery history, Action reset, EnvironmentSettings preset = null) : base(mod)
-        { current = settings; recovery = history; resetPosition = reset; environment = preset; hideUITemplate = HideUIShortcut.WithModifiers(UndoShortcut.modifiers); undoTemplate = UndoShortcut; redoTemplate = RedoShortcut; browserTemplates=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut}; ReadCurrent(); }
+        { current = settings; recovery = history; resetPosition = reset; environment = preset; hideUITemplate = HideUIShortcut.WithModifiers(BuildingsShortcut.modifiers); browserTemplates=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut}; ReadCurrent(); }
         [SettingsUISection("KeyboardShortcuts", "Interface")] public bool EnableHideUIShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Interface"), SettingsUIKeyboardBinding(BindingKeyboard.Backquote, "HideUI")]
         public ProxyBinding HideUIShortcut { get; set; }
-        [SettingsUISection("KeyboardShortcuts", "RecoveryShortcuts")]
+        [SettingsUIHidden]
         public bool EnableShortcuts { get; set; }
         [SettingsUISection("Tools", "Recovery")]
         public bool ConfirmDeletion { get; set; }
-        [SettingsUISection("Tools", "Recovery")]
+        [SettingsUIHidden]
         public bool EnableRecovery { get; set; }
-        [SettingsUISection("Tools", "Recovery")]
+        [SettingsUIHidden]
         public bool InspectorControls { get; set; }
         [SettingsUIHidden]
         public string HistoryLimit { get; set; }
-        [SettingsUISection("KeyboardShortcuts", "RecoveryShortcuts"), SettingsUIKeyboardBinding(BindingKeyboard.Z, "Undo", ctrl: true)]
-        public ProxyBinding UndoShortcut { get; set; }
-        [SettingsUIHidden, SettingsUIKeyboardBinding(BindingKeyboard.Z, "Redo", ctrl: true, shift: true)]
-        public ProxyBinding RedoShortcut { get; set; }
         [SettingsUISection("Tools", "Browser")] public bool StickyBrowser { get; set; }
         [SettingsUISection("Tools", "Window"), SettingsUIButton] public bool ApplyChanges { set { Commit(); } }
-        [SettingsUIHidden]
-        public string Guidance => Help;
         [SettingsUISection("Tools", "Window"), SettingsUIButton]
         public bool ResetWindowPosition { set { resetPosition(); } }
         [SettingsUISection("KeyboardShortcuts", "Browser")] public bool EnableBrowserShortcuts { get; set; }
@@ -108,8 +99,6 @@ namespace MW.EditorTools.Settings
             EnableShortcuts = current.shortcuts;
             ConfirmDeletion=current.confirmation;EnableRecovery=current.recovery;InspectorControls=current.inspectorControls;
             HistoryLimit = current.historyDepth.ToString(CultureInfo.InvariantCulture);
-            UndoShortcut = NativeShortcutCodec.Restore(undoTemplate,current.undoKey,current.undoModifiers);
-            RedoShortcut = NativeShortcutCodec.Restore(redoTemplate,current.redoKey,current.redoModifiers);
             EnableEnvironment=environment?.EnableEnvironment ?? true;
             EnvironmentHour=environment?.Hour ?? EnvironmentSettings.DefaultHour;
             EnvironmentDayOfYear=environment?.DayOfYear ?? EnvironmentSettings.DefaultDayOfYear;
@@ -126,8 +115,6 @@ namespace MW.EditorTools.Settings
             clear |= current.recovery!=EnableRecovery;
             current.confirmation=ConfirmDeletion;current.recovery=EnableRecovery;current.inspectorControls=InspectorControls;
             string key; int mask;
-            if (NativeShortcutCodec.TryRead(UndoShortcut,out key,out mask)) { current.undoKey=key; current.undoModifiers=mask; }
-            if (NativeShortcutCodec.TryRead(RedoShortcut,out key,out mask)) { current.redoKey=key; current.redoModifiers=mask; }
             current.hideUIShortcut=EnableHideUIShortcut;
             if(NativeShortcutCodec.TryRead(HideUIShortcut,out key,out mask,true)){current.hideUIKey=key;current.hideUIModifiers=mask;}
             current.browserShortcuts=EnableBrowserShortcuts;
@@ -152,7 +139,7 @@ namespace MW.EditorTools.Settings
             EnableShortcuts = true; ConfirmDeletion=true;EnableRecovery=true;InspectorControls=true;HistoryLimit = "20";
             EnableEnvironment=true;EnvironmentHour=EnvironmentSettings.DefaultHour;EnvironmentDayOfYear=EnvironmentSettings.DefaultDayOfYear;
             EnvironmentPrecipitation=EnvironmentSettings.DefaultPrecipitation;EnvironmentCloudCoverage=EnvironmentSettings.DefaultCloudCoverage;EnvironmentSnow=false;
-            if (current != null) { UndoShortcut=NativeShortcutCodec.Restore(undoTemplate,"Z",1); RedoShortcut=NativeShortcutCodec.Restore(redoTemplate,"Z",3); } }
+        }
     }
     internal sealed class OptionsLocale : IDictionarySource
     {
@@ -166,26 +153,11 @@ namespace MW.EditorTools.Settings
                 {options.GetOptionTabLocaleID("Tools"), "Tools"},
                 {options.GetOptionTabLocaleID("Environment"), "Environment"},
                 {options.GetOptionGroupLocaleID("Interface"), "Interface"},
-                {options.GetOptionGroupLocaleID("RecoveryShortcuts"), "Undo shortcut"},
                 {options.GetOptionGroupLocaleID("Window"), "Window and settings"},
                 {options.GetOptionGroupLocaleID("Preset"), "Editor environment preset"},
                 {options.GetOptionGroupLocaleID("Recovery"), "Editor tools"},
                 {options.GetOptionLabelLocaleID(nameof(options.ConfirmDeletion)), "Confirm deletions"},
                 {options.GetOptionDescLocaleID(nameof(options.ConfirmDeletion)), "Confirm component removal and clearing lists."},
-                {options.GetOptionLabelLocaleID(nameof(options.EnableRecovery)), "Enable Undo"},
-                {options.GetOptionDescLocaleID(nameof(options.EnableRecovery)), "Capture supported moves, node edits and deletions. Changing this clears Undo."},
-                {options.GetOptionLabelLocaleID(nameof(options.InspectorControls)), "Show inspector Undo"},
-                {options.GetOptionDescLocaleID(nameof(options.InspectorControls)), "Show the Undo button in Object Info."},
-                {options.GetOptionLabelLocaleID(nameof(options.EnableShortcuts)), "Enable Undo shortcut"},
-                {options.GetOptionDescLocaleID(nameof(options.EnableShortcuts)), "Use the configured Undo shortcut in the Asset Editor."},
-                {options.GetOptionLabelLocaleID(nameof(options.HistoryLimit)), "History limit"},
-                {options.GetOptionDescLocaleID(nameof(options.HistoryLimit)), "Enter 20–50. Changing this limit clears recovery history."},
-                {options.GetOptionLabelLocaleID(nameof(options.UndoShortcut)), "Undo shortcut"},
-                {options.GetOptionDescLocaleID(nameof(options.UndoShortcut)), "Click and press a key combination, then Apply."},
-                {options.GetOptionLabelLocaleID(nameof(options.RedoShortcut)), "Redo shortcut"},
-                {options.GetOptionDescLocaleID(nameof(options.RedoShortcut)), "Click and press a key combination, then Apply."},
-                {options.GetOptionLabelLocaleID(nameof(options.Guidance)), EditorToolsOptions.Help},
-                {options.GetOptionDescLocaleID(nameof(options.Guidance)), EditorToolsOptions.Help},
                 {options.GetOptionLabelLocaleID(nameof(options.ResetWindowPosition)), "Reset window position"},
                 {options.GetOptionDescLocaleID(nameof(options.ResetWindowPosition)), "Move the MW Editor Tools window back to its default position."}
             };
@@ -194,8 +166,6 @@ namespace MW.EditorTools.Settings
             entries[options.GetOptionLabelLocaleID(nameof(options.HideUIShortcut))]="Hide / show UI shortcut";
             entries[options.GetOptionDescLocaleID(nameof(options.HideUIShortcut))]="Default Backquote (`). Press again or Escape to restore the UI. Press a single key or a key combination, then Apply. Conflicting MW shortcuts are suppressed.";
             entries[options.GetBindingKeyLocaleID("HideUI")]="Hide / show UI";
-            entries[options.GetBindingKeyLocaleID("Undo")]="Undo shortcut";
-            entries[options.GetBindingKeyLocaleID("Redo")]="Redo shortcut";
             entries[options.GetBindingMapLocaleID()]="MW Editor Tools";
             entries[options.GetOptionLabelLocaleID(nameof(options.ApplyChanges))] = "Apply changes";
             entries[options.GetOptionDescLocaleID(nameof(options.ApplyChanges))] = "Save edited options.";

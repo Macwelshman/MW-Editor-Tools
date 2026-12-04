@@ -8,7 +8,7 @@ import "./window.scss";
 
 type State = {
     available?: boolean; visible?: boolean; changed?: boolean; hasTarget?: boolean; hasColors?: boolean; canPaste?: boolean;
-    canReset?: boolean; canUndo?: boolean; canApply?: boolean; confirmPaste?: boolean; append?: boolean; readOnly?: boolean;
+    canReset?: boolean; canApply?: boolean; confirmPaste?: boolean; append?: boolean; readOnly?: boolean;
     target?: string; source?: string; group?: string; status?: string; pairs?: string; channel2?: string; blockedReason?:string;
     targets?: string[]; targetIndex?: number; groupIndex?: number; groupCount?: number; paletteRevision?: number; selectionRevision?: number;
     page?: number; pages?: number; total?: number; generated?: number;
@@ -132,7 +132,6 @@ export function ColourVariationsContent({asset,channels,onChannelToggle}: {asset
         {preview}
         <div className="mwet-colors-actions mwet-colors-footer-actions">
             <Button className="mwet-colors-apply" variant="primary" disabled={!s.canApply || dirty} onSelect={() => command("apply")}>Apply combinations</Button>
-            <Button className="mwet-colors-undo" disabled={blocked || !s.canUndo} onSelect={() => command("undo")}>Undo last edit</Button>
         </div>
     </div>;
     return <>
@@ -208,7 +207,6 @@ export function ColourVariationsContent({asset,channels,onChannelToggle}: {asset
             </div>
         </div>
         </div>
-        {s.hasTarget&&!s.hasColors&&s.canUndo&&footer}
         <PlacementColorPanel/>
         </div></>;
 }

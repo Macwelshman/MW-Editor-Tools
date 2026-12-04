@@ -23,7 +23,12 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private static bool AllowedNestedTopology(NestedNode[] group)=>NestedPropPolicy.Accept(group.Select(node=>node.Parent).ToArray(),group.Select(node=>node.Depth).ToArray(),group.Select(node=>(object)node.Prefab).ToArray(),group.Select(node=>true).ToArray());
         private static bool AllowedBoundTopology(NestedNode[] group)=>BoundPropPolicy.Accept(group.Select(node=>node.Parent).ToArray(),group.Select(node=>node.Depth).ToArray(),group.Select(node=>(object)node.Prefab).ToArray(),group.Select(node=>(node.Parent==-1?node.Local.m_Probability>=0&&node.Local.m_Probability<=100:node.Local.m_Probability==100)&&node.Local.m_GroupIndex==0).ToArray());
         private static bool OrdinaryGroupSupported(NestedNode[] group,bool areaCompanion=false){
-            if(!AllowedBoundTopology(group))throw new NotSupportedException("Live child topology does not match the supported tree limits (nodes="+group.Length+").");
+            if(!AllowedBoundTopology(group)){
+                var nodes=group.Select(node=>node.Prefab?.name+" parent="+node.Parent+" depth="+node.Depth+
+                    " row="+node.Local.m_PrefabSubIndex+" probability="+node.Local.m_Probability+" group="+node.Local.m_GroupIndex);
+                Mod.Log.Info("Refused "+(areaCompanion?"area companion":"bound prop")+" tree nodes: "+string.Join(" | ",nodes));
+                throw new NotSupportedException("Live child topology does not match the supported tree limits (root="+group.FirstOrDefault()?.Prefab?.name+", nodes="+group.Length+").");
+            }
             for(int i=0;i<group.Length;i++){
                 var node=group[i];var prefab=node.Prefab;
                 var effects=prefab.GetComponent<EffectSource>();
@@ -56,7 +61,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             try{
                     var roots=NestedRoots(candidates,targetOwner);
                     foreach(var root in roots)LogOrdinarySchema(root);
-                    var images=roots.Select(root=>CaptureNestedImage(root,false)).ToArray();
+                    var images=roots.Select(root=>CaptureNestedImage(root,false,areaCompanion:targetAsset!=null)).ToArray();
                     if(images.Length==0||candidates.Any(candidate=>!images.Any(image=>ReferenceEquals(image[0].Prefab,candidate))))throw new NotSupportedException("A prop type has no live placed group. Adding a list entry alone may not have created a placed instance.");
                     foreach(var image in images)OrdinaryGroupSupported(image);
                     var owner=images[0][0].Owner;

@@ -17,6 +17,13 @@ namespace MW.EditorTools.Services
         internal void Request(string id,int frame){if(!stopped&&category==null){category=id=="Lights"?"Effects/Lights":id;requestedFrame=frame;openedFrame=-1;}}
         internal static bool IsAncestor(string path,string descendant) =>
             !string.IsNullOrEmpty(path) && descendant.StartsWith(path+"/",StringComparison.Ordinal);
+        internal static bool IsSelectedCategory(World world, string root)
+        {
+            var panel = world.GetExistingSystemManaged<PrefabToolPanelSystem>();
+            if (panel == null || MenuField?.GetValue(panel) is not HierarchyMenu<EditorAssetCategory> menu ||
+                !menu.GetSelectedItem(out var category) || category?.path == null) return false;
+            return category.path == root || IsAncestor(root, category.path);
+        }
         internal void Update(World world,int frame,bool allowed)
         {
             if(category==null)return;

@@ -108,6 +108,32 @@ class Program {
         Check(connectionBefore.AfterAreaDeletion(connectionAfter,removedLanes,new HashSet<Unity.Entities.Entity>(),null)==null,"new connection must be in verified retained area graph");
         connectionAfter.Spawn.m_Flags++;Check(connectionBefore.AfterAreaDeletion(connectionAfter,removedLanes,retainedLanes,null)==null,"area reconnection does not hide changed spawn flags");connectionAfter.Spawn.m_Flags--;
         connectionAfter.Takeoff.m_Flags=9;connectionAfter.HasTakeoff=true;Check(connectionBefore.AfterAreaDeletion(connectionAfter,removedLanes,retainedLanes,null)==null,"area reconnection preserves all other companion shape and data");
+        var extendedBefore=new SpawnAccessImage{HasAccess=true,Access=new Game.Routes.AccessLane{m_Lane=remainingLane,m_CurvePos=.5f},
+            References=new[]{new SpawnAccessImage.Reference{Id=remainingLane,HasLane=true,HasCurve=true,Curve=new Game.Net.Curve{Length=12}}}};
+        var extendedAfter=extendedBefore.DetachedCopy();
+        extendedAfter.Access.m_CurvePos=.6f;
+        extendedAfter.References[0].Curve=new Game.Net.Curve{Length=10};
+        var rebuilt=new HashSet<Unity.Entities.Entity>{remainingLane};
+        bool SamePoint(Game.Net.Curve a,float at,Game.Net.Curve b,float bt)=>Math.Abs(a.Length*at-b.Length*bt)<.001f;
+        Check(extendedBefore.AfterAreaDeletion(extendedAfter,removedLanes,retainedLanes,null,rebuilt,SamePoint)?.Matches(extendedAfter)==true,
+            "a proved lane rebuild can reparameterize the same marker attachment");
+        Check(extendedBefore.AfterAreaDeletion(extendedAfter,removedLanes,retainedLanes,null)==null,
+            "marker reprojection requires an independently validated lane");
+        extendedAfter.Access.m_CurvePos=.7f;
+        Check(extendedBefore.AfterAreaDeletion(extendedAfter,removedLanes,retainedLanes,null,rebuilt,SamePoint)==null,
+            "validated lane rebuild cannot hide marker movement");
+        extendedAfter.Access.m_CurvePos=.6f;
+        extendedAfter.Access.m_Lane=laterLane;
+        extendedAfter.References[0].Id=laterLane;
+        var rebuiltMap=new Dictionary<Unity.Entities.Entity,Unity.Entities.Entity>{{remainingLane,laterLane}};
+        Check(extendedBefore.AfterNetworkRebuild(extendedAfter,rebuiltMap,SamePoint).Matches(extendedAfter,rebuiltMap),
+            "a witnessed regenerated lane can keep the same marker attachment with a different parameter");
+        extendedAfter.Access.m_CurvePos=.7f;
+        Check(!extendedBefore.AfterNetworkRebuild(extendedAfter,rebuiltMap,SamePoint).Matches(extendedAfter,rebuiltMap),
+            "network rebuild cannot move the marker attachment");
+        extendedAfter.Access.m_CurvePos=.6f;
+        Check(!extendedBefore.AfterNetworkRebuild(extendedAfter,null,SamePoint).Matches(extendedAfter),
+            "network rebuild requires a typed identity map");
         var routeBefore=new SpawnAccessImage{HasAccess=true,HasRoute=true,HasTakeoff=true,Access=new Game.Routes.AccessLane{m_Lane=deletedLane,m_CurvePos=0},Route=new Game.Routes.RouteLane{m_StartLane=deletedLane,m_EndLane=deletedLane,m_StartCurvePos=0,m_EndCurvePos=1},References=new[]{new SpawnAccessImage.Reference{Id=deletedLane,HasLane=true}}};
         var routeAfter=new SpawnAccessImage{HasAccess=true,HasRoute=true,HasTakeoff=true,Access=new Game.Routes.AccessLane{m_Lane=remainingLane,m_CurvePos=1},Route=new Game.Routes.RouteLane{m_StartLane=remainingLane,m_EndLane=remainingLane,m_StartCurvePos=1,m_EndCurvePos=0},References=new[]{new SpawnAccessImage.Reference{Id=remainingLane,HasLane=true}}};
         Check(routeBefore.AfterAreaDeletion(routeAfter,removedLanes,retainedLanes,null)?.Matches(routeAfter)==true,"native access and route after-image reconnects only deleted lanes");

@@ -78,9 +78,13 @@ namespace MW.EditorTools.Modules.DeletionProtection
         private readonly MW.EditorTools.Services.DeferredShortcut shortcut=new MW.EditorTools.Services.DeferredShortcut();
         private PrefabBase shortcutAsset;
         private Func<bool> shortcutAllowed;
+        private bool shortcutForBoundDeletion;
         public void RequestShortcut(int action,Func<bool> allowed) {
-            if(allowed?.Invoke()!=true || !(action==0?CanUndo:action==1&&CanRedo))return;
+            bool waitingForBoundDeletion=action==0&&bulldozerTrace?.WaitingForBoundDeletion==true;
+            if(allowed?.Invoke()!=true || !(action==0?CanUndo||waitingForBoundDeletion:action==1&&CanRedo))return;
             if(!shortcut.Request(action,Time.frameCount))return;
+            shortcutForBoundDeletion=action==0&&replacementUndo==null&&
+                (waitingForBoundDeletion||bulldozerTrace?.HasOwnerBoundUndo==true);
             shortcutAsset=context.Asset;shortcutAllowed=allowed;
             shortcutReplacement=action==0?replacementUndo:null;
             Mod.Log.Info("Shortcut queued: "+(action==0?"Undo":"Redo"));
@@ -412,8 +416,11 @@ namespace MW.EditorTools.Modules.DeletionProtection
                     if (replacementUndo!=null || history.UndoCount > 0 || history.RedoCount > 0 || pending != null) Clear("Asset context changed — history cleared");
                     asset = Ready(inspector) ? Root(inspector) : null;
                 }
-                shortcut.Drain(Time.frameCount,enabledFeature && context.EditorAvailable && !Saving && !context.DialogBusy && ShortcutContextValid && shortcutAllowed?.Invoke()==true,
-                    action=> {Mod.Log.Info("Shortcut dispatched from recovery update: "+(action==0?"Undo":"Redo"));if(action==0)Undo();else Redo();});
+                bool waiting=shortcutForBoundDeletion&&bulldozerTrace?.WaitingForBoundDeletion==true;
+                shortcut.Drain(Time.frameCount,enabledFeature && context.EditorAvailable && !Saving && !context.DialogBusy &&
+                    (shortcutForBoundDeletion?waiting||bulldozerTrace?.HasOwnerBoundUndo==true:ShortcutContextValid) && shortcutAllowed?.Invoke()==true,
+                    action=> {Mod.Log.Info("Shortcut dispatched from recovery update: "+(action==0?"Undo":"Redo"));if(action==0)Undo();else Redo();},
+                    waiting,shortcutForBoundDeletion?120:3);
                 EnsureUI(inspector);
             }
             catch (Exception error) { Clear("Recovery context unavailable"); Mod.Log.Error(error, "Recovery update failed."); }

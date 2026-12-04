@@ -15,6 +15,11 @@ m3.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){id="Effects"}
 s3.Request("Lights",1);s3.Update(w3,2,true);s3.Update(w3,4,true);
 Check(m3.Selected==1&&m3.ExpansionCalls.Contains(0),"Lights selects the native Effects subsection and opens its parent");
 Check(BrowserCategoryShortcuts.IsAncestor("Props/Nature","Props/Nature/Bushes")&&!BrowserCategoryShortcuts.IsAncestor("Props/Nature","Props/NatureOther/Bushes"),"subsection ancestor checks full segments");
+var (_,propsWorld,propsMenu,_,_)=Setup();
+propsMenu.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){path="Props"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){path="Props/Fences"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){path="Buildings/Props"}}};
+propsMenu.SetItemSelected(0,true);Check(BrowserCategoryShortcuts.IsSelectedCategory(propsWorld,"Props"),"native Props root is in scope");
+propsMenu.SetItemSelected(1,true);Check(BrowserCategoryShortcuts.IsSelectedCategory(propsWorld,"Props"),"native Props descendant is in scope");
+propsMenu.SetItemSelected(2,true);Check(!BrowserCategoryShortcuts.IsSelectedCategory(propsWorld,"Props"),"Props leaf beneath a different root is outside scope");
 Console.WriteLine("Browser shortcuts: "+checks+" assertions passed; native runtime acceptance pending.");}}
 namespace Unity.Entities {public class World{Dictionary<Type,object> systems=new();public void Add<T>(T x)=>systems[typeof(T)]=x;public T GetExistingSystemManaged<T>()where T:class=>systems.TryGetValue(typeof(T),out var x)?(T)x:null;}}
 namespace Game.UI.Editor {

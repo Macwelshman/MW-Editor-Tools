@@ -144,6 +144,19 @@ class Program {
         Refuse(()=>ViewportPropSource.Resolve(rows,bush,cache,pose,owner,proof),"Ambiguous flattened ground placements are refused");
         rows[2]=null;proof[7]=false;
         Refuse(()=>ViewportPropSource.Resolve(rows,bush,cache,pose,owner,proof),"Flattened ground mapping requires compiled proof");
+        var marker=new PrefabBase();
+        var markerRotation=new quaternion(.008910072f,.00000125169754f,.000152557157f,-.9999603f);
+        var markerRows=new[]{Row(marker,new float3(6.52932358f,-.0304260254f,-10.3410845f),markerRotation)};
+        var markerCache=new LocalTransformCache{m_Position=new float3(6.529322f,0,-10.3410845f),
+            m_Rotation=new quaternion(0,1.13621354e-7f,0,1),m_ParentMesh=-1,m_Probability=100,m_PrefabSubIndex=0};
+        var markerOwner=new Transform{m_Position=new float3(28,511.9453f,32),m_Rotation=new quaternion(0,.7009093f,0,-.7132504f)};
+        var markerPose=new Transform{m_Position=new float3(38.45346f,511.9453f,38.3478546f),m_Rotation=new quaternion(0,-.7009093f,0,.713250458f)};
+        Refuse(()=>ViewportPropSource.Resolve(markerRows,marker,markerCache,markerPose,markerOwner,new[]{true}),"viewport replacement keeps strict indexed rotation");
+        Check(ViewportPropSource.Resolve(markerRows,marker,markerCache,markerPose,markerOwner,new[]{true},allowSerializedGroundTilt:true)==0,
+            "compiled ground companion matches after native path terrain resampling");
+        var duplicateMarkerRows=new[]{markerRows[0],markerRows[0]};
+        Refuse(()=>ViewportPropSource.Resolve(duplicateMarkerRows,marker,markerCache,markerPose,markerOwner,new[]{true,true},allowSerializedGroundTilt:true),
+            "serialized tilt proof still refuses ambiguous ground markers");
         var agave=new PrefabBase();
         authored=new quaternion(.01193434f,-.8458467f,-.01421362f,.5331028f);
         rows=new ObjectSubObjectInfo[31];
@@ -179,6 +192,11 @@ class Program {
         Check(!ViewportGeometrySource.AreaMatches(row,other,projected,cache),"Area reference identity required");
         var reversed=(float3[])projected.Clone();Array.Reverse(reversed);
         Check(!ViewportGeometrySource.AreaMatches(row,area,reversed,cache),"Node order cannot be reversed to force a match");
+        var rotatedCache=Array.ConvertAll(new[]{2,3,0,1},i=>new LocalNodeCache{m_Position=saved[i],m_ParentMesh=-1});
+        var terrainBoundary=Array.ConvertAll(rotatedCache,node=>node.m_Position+new float3(0,.05f,0));
+        Check(ViewportGeometrySource.AreaMatches(row,area,terrainBoundary,rotatedCache),"Native start vertex and terrain height changes preserve proven source identity");
+        terrainBoundary[0].x+=.05f;
+        Check(!ViewportGeometrySource.AreaMatches(row,area,terrainBoundary,rotatedCache),"A stale cache cannot mask a horizontal boundary edit");
         row.m_ParentMeshes=new[]{-1,2,-1,-1};
         Check(!ViewportGeometrySource.AreaMatches(row,area,projected,cache),"Area parent mesh mismatch refused");
         cache[1].m_ParentMesh=2;

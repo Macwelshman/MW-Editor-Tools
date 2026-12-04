@@ -42,7 +42,12 @@ internal static class Program {
             settings.windowX=.4f; settings.undoKey="\""; settings.confirmation=false;
             using var json = System.Text.Json.JsonDocument.Parse(settings.ToJson());
             var root = json.RootElement;
-            Check(root.EnumerateObject().Count()==27,"all frontend settings included");
+            var generalSettings=new[]{"confirmation","recovery","shortcuts","browserShortcuts","stickyBrowser",
+                "hideUIShortcut","hideUIKey","hideUIModifiers","inspectorControls","historyDepth",
+                "undoKey","undoModifiers","redoKey","redoModifiers","windowX","windowY"};
+            Check(generalSettings.All(name=>root.TryGetProperty(name,out _))&&
+                EditorToolsSettings.BrowserCategories.All(category=>root.TryGetProperty(category.ToLowerInvariant()+"Key",out _)&&
+                    root.TryGetProperty(category.ToLowerInvariant()+"Modifiers",out _)),"all frontend settings included");
             Check(root.GetProperty("windowX").GetSingle()==.4f,"JSON decimal invariant");
             Check(root.GetProperty("undoKey").GetString()=="Z","unsafe key normalized before JSON");
             Check(!root.GetProperty("confirmation").GetBoolean() && root.GetProperty("recovery").GetBoolean(),"JSON boolean values");
@@ -89,6 +94,19 @@ internal static class Program {
         queue.Request(1,40);queue.Drain(44,true,dispatch);Check(executions==1,"stale request expires without execution");
         queue.Request(1,50);queue.Drain(51,true,dispatch);Check(executions==2&&last==1,"redo uses same deferred path");
         queue.Request(0,60);try{queue.Drain(61,true,_=>throw new InvalidOperationException());}catch(InvalidOperationException){}queue.Drain(62,true,dispatch);Check(executions==2,"failed dispatch is removed before callback");
+        queue.Request(0,70);
+        queue.Drain(80,true,dispatch,waiting:true,maxAge:120);
+        Check(executions==2&&!queue.Request(0,80),"early bound Undo waits while native capture settles");
+        queue.Drain(81,true,dispatch,maxAge:120);
+        Check(executions==3&&last==0,"early bound Undo dispatches once capture is ready");
+        queue.Request(0,90);
+        queue.Drain(91,false,dispatch,waiting:true,maxAge:120);
+        queue.Drain(92,true,dispatch,maxAge:120);
+        Check(executions==3,"lost focus cancels waiting bound Undo");
+        queue.Request(0,100);
+        queue.Drain(221,true,dispatch,waiting:true,maxAge:120);
+        queue.Drain(222,true,dispatch,maxAge:120);
+        Check(executions==3,"expired bound Undo is discarded");
         Console.WriteLine("Phase 4 safety: "+checks+" assertions passed.");
     }
 }

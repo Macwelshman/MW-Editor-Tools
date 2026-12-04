@@ -49,7 +49,7 @@ export function PropReplacerContent(){
   {showChooser&&<ReplacementChoices key={state.nativeSelection+":"+state.selected} revision={state.chooserRevision!} choices={state.choices||[]} surfaceCount={state.chooserSurfaceCount||0} action={action}/>}
   {!state.clickHint&&!native&&rows.length>0&&<div className="mw-component-list">{rows.map(row=>
    <Button key={row.index} className="mw-component-row" theme={theme} selected={state.selected===row.index} onSelect={()=>command(`select|${row.index}`)}><span>{row.value}</span><span>{row.type}</span></Button>)}</div>}
-  {state.status&&!/^(Hover an element|Chosen |Copied |Ctrl\+C copied)/.test(state.status)&&<Tooltip tooltip={state.status}><div className="mw-tools-result" role="status">{state.status.startsWith("Replaced ")?"Replacement complete. Use Undo to restore it.":state.status}</div></Tooltip>}
+  {state.status&&!/^(Hover an element|Chosen |Copied |Ctrl\+C copied)/.test(state.status)&&<Tooltip tooltip={state.status}><div className="mw-tools-result" role="status">{state.status}</div></Tooltip>}
  </div>;
 }
 

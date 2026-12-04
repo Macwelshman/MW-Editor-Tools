@@ -59,6 +59,26 @@ internal static class HeightProjectionChecks {
   var attachedTiny=tiny;attachedTiny.m_ParentMesh=0;var attachedRow=Clone(flatRow);attachedRow.m_ParentMesh=0;Refuse(()=>BoundDescriptorIndex.ResolveNative(new[]{attachedRow},null,attachedTiny,flatOwner,flatWorld),"ground exception cannot detach a mesh attachment");
   Refuse(()=>BoundDescriptorIndex.ResolveNative(new[]{flatRow,flatRow},null,tiny,flatOwner,flatWorld),"ground-zero source association remains unique");
   var material=tiny;material.m_Position.y=0.001f;Refuse(()=>BoundDescriptorIndex.ResolveNative(new[]{flatRow},null,material,flatOwner,flatWorld),"material cache height discrepancy still refused");
+  var groundSourceCalls=0;
+  int GroundSource(){groundSourceCalls++;return 0;}
+  Check(BoundDescriptorIndex.ResolveWithGroundProof(new[]{badFlat},null,tiny,flatOwner,flatWorld,GroundSource)==0&&groundSourceCalls==1,"ground corroboration is consulted only for an unmatched row");
+  Refuse(()=>BoundDescriptorIndex.ResolveWithGroundProof(new[]{flatRow,flatRow},null,tiny,flatOwner,flatWorld,GroundSource),"ground corroboration cannot override ambiguous exact association");
+  Check(groundSourceCalls==1,"ambiguous source cannot reach ground corroboration");
+  var pinned=cache;pinned.m_PrefabSubIndex=0;
+  var authored=Clone(row);authored.m_Position.y=0.016f;
+  bool ProvedRows(ObjectSubObjectInfo next,LocalTransformCache witness)=>BoundDescriptorIndex.NativeRows(
+      new[]{authored},new[]{next},new PrefabBase[]{null},new[]{witness},new[]{world},owner,sourceIndicesProved:true);
+  Check(ProvedRows(saved,pinned),"surface companion with a previously proved source can match native serialization");
+  Check(!ProvedRows(saved,cache),"invalid retained source index is rejected");
+  var changedProbability=Clone(saved);changedProbability.m_Probability=50;
+  Check(!ProvedRows(changedProbability,pinned),"native projection cannot authorize a probability change");
+  var serializedTree=Clone(saved);serializedTree.m_Age=0.0001953125f;
+  Check(BoundDescriptorIndex.NativeRows(new[]{authored},new[]{serializedTree},new PrefabBase[]{null},new[]{pinned},new[]{world},owner,
+      sourceIndicesProved:true,nativeTreeAges:new float?[]{serializedTree.m_Age}),"serialized tree age must agree with the captured native age");
+  Check(!ProvedRows(serializedTree,pinned),"unwitnessed tree age is rejected");
+  serializedTree.m_PreserveAge=true;
+  Check(!BoundDescriptorIndex.NativeRows(new[]{authored},new[]{serializedTree},new PrefabBase[]{null},new[]{pinned},new[]{world},owner,
+      sourceIndicesProved:true,nativeTreeAges:new float?[]{serializedTree.m_Age}),"tree age evidence cannot authorize a Preserve Age change");
   return checks;
  }
 }

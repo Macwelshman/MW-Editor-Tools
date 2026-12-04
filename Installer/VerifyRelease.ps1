@@ -1,21 +1,22 @@
-param([string]$ReleaseDirectory=(Join-Path $PSScriptRoot '../outputs/installer-0.4.291'),[string]$InstalledFolder)
+param([string]$ReleaseDirectory=(Join-Path $PSScriptRoot '../outputs/installer-0.4.292'),[string]$InstalledFolder)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath($ReleaseDirectory)
 $payload=Join-Path $root 'MWEditorTools'
-$exe=Join-Path $root 'MWEditorTools-0.4.291-Setup.exe'
+$exe=Join-Path $root 'MWEditorTools-0.4.292-Setup.exe'
 $assembly=[Reflection.Assembly]::LoadFile($exe)
-foreach($line in Get-Content -LiteralPath (Join-Path $root 'payload.manifest')){
+$manifestEntries=@(Get-Content -LiteralPath (Join-Path $root 'payload.manifest') | Where-Object {$_})
+foreach($line in $manifestEntries){
  if(!$line){continue};$parts=$line -split '\|'
  $stream=$assembly.GetManifestResourceStream('payload.'+$parts[0]);if(!$stream){throw 'Missing embedded resource'}
  $sha=[Security.Cryptography.SHA256]::Create()
  try{if([BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -ne $parts[1]){throw 'Installer embedded hash mismatch'}}finally{$sha.Dispose();$stream.Dispose()}
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip=Join-Path $root 'MWEditorTools-0.4.291.zip'
+$zip=Join-Path $root 'MWEditorTools-0.4.292.zip'
 $archive=[IO.Compression.ZipFile]::OpenRead($zip)
 try{
  $entries=@($archive.Entries | Where-Object Name)
- if($entries.Count -ne 18){throw 'Unexpected ZIP content count'}
+ if($entries.Count -ne ($manifestEntries.Count+1)){throw 'Unexpected ZIP content count'}
  foreach($entry in $entries){
   if($entry.FullName -notmatch '^MWEditorTools/[^/]+$'){throw 'Unexpected ZIP entry path'}
   $stream=$entry.Open();$sha=[Security.Cryptography.SHA256]::Create()

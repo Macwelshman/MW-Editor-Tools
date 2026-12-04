@@ -69,27 +69,14 @@ namespace MW.EditorTools
                     Cleanup(() => protection.Release(), "partial component confirmation");
                     Log.Error(error, "Component confirmation unavailable; other editor tools remain active. Vanilla component removal is unprotected.");
                 }
-                try
-                {
-                    var incompatibility = ListRecovery.CompatibilityFailure();
-                    if (incompatibility != null)
-                        Log.Warn("List recovery and Undo unavailable. " + incompatibility);
-                    else
-                    {
-                        recovery = host.AddComponent<ListRecovery>();
-                        recovery.Initialize(updateSystem.World, settings, context);
-                    }
-                }
-                catch (Exception error)
-                {
-                    var partialRecovery = recovery;
-                    recovery = null;
-                    Cleanup(() => partialRecovery?.Release(), "partial list recovery");
-                    Log.Error(error, "List recovery is unavailable; other editor tools remain active.");
-                }
+                // Keep recovery patches and history detached until Undo is ready to re-enable.
+                recovery = null;
+                Log.Info("MW Undo and Redo are disabled in this build.");
                 ui = updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.UI.EditorToolsUISystem>();
                 ui.Initialize(settings, context, recovery, protection);
                 updateSystem.UpdateAt<MW.EditorTools.UI.EditorToolsUISystem>(SystemUpdatePhase.UIUpdate);
+                try { ui.EndToEnd = new MW.EditorTools.Modules.LinePlacement.EndToEndPlacement(updateSystem.World); }
+                catch (Exception error) { Log.Warn("End-to-End unavailable: " + error.Message); }
                 try {
                     var incompatibility = MW.EditorTools.Modules.Targeting.EditorTargetingTool.CompatibilityFailure();
                     if (incompatibility != null)
@@ -119,8 +106,10 @@ namespace MW.EditorTools
                 try {
                     propReplacer=updateSystem.World.GetOrCreateSystemManaged<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>();
                     propReplacer.Initialize(context,()=>recovery?.ClearHistory(),()=>ui?.ClipboardShortcutAllowed==true);
-                    propReplacer.CanRecordUndo=()=>recovery?.CanRecordReplacementUndo==true;
-                    propReplacer.RecordUndo=action=>recovery?.RecordReplacementUndo(action);
+                    if(recovery!=null){
+                        propReplacer.CanRecordUndo=()=>recovery.CanRecordReplacementUndo;
+                        propReplacer.RecordUndo=action=>recovery.RecordReplacementUndo(action);
+                    }
                     updateSystem.UpdateAt<MW.EditorTools.Modules.PropReplacer.PropReplacerSystem>(SystemUpdatePhase.UIUpdate);
                 } catch(Exception error){if(propReplacer!=null)propReplacer.Enabled=false;propReplacer=null;Log.Error(error,"Prop Replacer unavailable; other editor tools remain active.");}
                 if(propReplacer!=null)try {nativeSurfaceBatchClick=new MW.EditorTools.Modules.PropReplacer.NativeSurfaceBatchClick(propReplacer);}
@@ -199,6 +188,8 @@ namespace MW.EditorTools
 
         public void OnDispose()
         {
+            Cleanup(() => ui?.EndToEnd?.Dispose(), "End-to-End placement");
+            if (ui != null) ui.EndToEnd = null;
             ReleaseOptions();
             var oldEnvironment=environment;environment=null;
             Cleanup(()=>oldEnvironment?.Stop(),"Environment");

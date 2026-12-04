@@ -15,7 +15,7 @@ namespace MW.EditorTools.Modules.Probability
         internal sealed class State
         {
             public string asset, status;
-            public int revision, foliage, props, replaceFoliage, replaceProps;
+            public int revision, foliage, props, replaceFoliage, replaceProps, preserveAge;
             public int[] values;
             public int? copied;
             public bool writable, canRestore;
@@ -52,6 +52,7 @@ namespace MW.EditorTools.Modules.Probability
             if (rows == null) return state;
             var types = new Dictionary<ObjectPrefab, int>();
             var supported = rows.Where(row => row != null && Kind(row, types) != 0).ToArray();
+            state.preserveAge = supported.Count(row => !row.m_PreserveAge && Kind(row, types) == 1);
             state.values = supported.Select(row => row.m_Probability).Where(value => value >= 0 && value <= 100).Distinct().OrderBy(value => value).ToArray();
             Count(supported, types, 100, out state.foliage, out state.props);
             if (copied.HasValue)
@@ -81,6 +82,29 @@ namespace MW.EditorTools.Modules.Probability
                 if (!state.writable)
                     throw new InvalidOperationException("Select an editable asset and try again.");
                 var rows = Source(asset, editableOnly: true);
+                if (parts[0] == "probabilityPreserveAge" && parts.Length == 3)
+                {
+                    var foliageTypes = new Dictionary<ObjectPrefab, int>();
+                    var pendingFoliage = rows.Where(row => row != null && !row.m_PreserveAge &&
+                        Kind(row, foliageTypes) == 1).ToArray();
+                    if (!int.TryParse(parts[2], out var expectedFoliage) || pendingFoliage.Length != expectedFoliage)
+                        throw new InvalidOperationException("The eligible foliage count changed. Review it and try again.");
+                    if (pendingFoliage.Length == 0) return;
+                    if (pendingFoliage.Distinct().Count() != pendingFoliage.Length)
+                        throw new InvalidOperationException("The eligible foliage does not have unique source rows.");
+
+                    UpdateAsset(asset, inspector, () =>
+                    {
+                        foreach (var row in pendingFoliage) row.m_PreserveAge = true;
+                    }, () =>
+                    {
+                        foreach (var row in pendingFoliage) row.m_PreserveAge = false;
+                    });
+                    revision++;
+                    status = $"Enabled Preserve Age on {pendingFoliage.Length} foliage placements.";
+                    return;
+                }
+
                 if (parts[0] == "probabilityRestore" && parts.Length == 2)
                 {
                     if (!state.canRestore)
@@ -178,8 +202,19 @@ namespace MW.EditorTools.Modules.Probability
 
         private void Write(PrefabBase asset, InspectorPanelSystem inspector, Change[] changes, bool restore)
         {
+            UpdateAsset(asset, inspector, () =>
+            {
+                foreach (var change in changes) change.Row.m_Probability = restore ? change.Previous : change.Applied;
+            }, () =>
+            {
+                foreach (var change in changes) change.Row.m_Probability = restore ? change.Applied : change.Previous;
+            });
+        }
+
+        private void UpdateAsset(PrefabBase asset, InspectorPanelSystem inspector, Action apply, Action rollback)
+        {
             var registry = world.GetExistingSystemManaged<PrefabSystem>();
-            foreach (var change in changes) change.Row.m_Probability = restore ? change.Previous : change.Applied;
+            apply();
             try
             {
                 world.GetExistingSystemManaged<EditorErrorPanelSystem>()?.OnPrefabModified();
@@ -188,7 +223,7 @@ namespace MW.EditorTools.Modules.Probability
             }
             catch
             {
-                foreach (var change in changes) change.Row.m_Probability = restore ? change.Applied : change.Previous;
+                rollback();
                 registry.UpdatePrefab(asset);
                 throw;
             }

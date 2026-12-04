@@ -13,6 +13,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             internal Entity FoliageCandidate;
             internal BoundCompanions BoundBefore,BoundAfter,ReferenceAreas;
             internal AreaCompanionNetwork ReferenceNetwork;
+            internal NetworkEntry DirectNetworkRestore;
             internal bool ReferenceRebuiltObjects;
             internal Game.Objects.Transform? ReferenceMarkerOwner;
             internal AreaCompanionNetwork AreaNetwork;
@@ -23,6 +24,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             internal Dictionary<PrefabBase,Payload> AreaReferences;
             internal Game.Objects.Transform AreaOwnerTransform; internal bool Area; internal AreaImage[] BeforeAreas,AfterAreas;
             internal PrefabBase[] RootTypes;
+            internal bool FollowNativeOwner;
             internal PrefabBase Asset;internal Entity Owner,OwnerPrefab;internal bool Last; internal NestedNode[] Nested,NestedLive; internal NestedNode[][] ForestBefore,ForestAfter,ForestFrom; internal Dictionary<PrefabBase,Payload> NestedReferences;
             internal Payload Before,After;internal GraphValue[] BeforeGraph,AfterGraph;
         }
@@ -34,6 +36,9 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         }
         private readonly MW.EditorTools.History.LastDeletion<Record> records=new MW.EditorTools.History.LastDeletion<Record>();
         private Record record=>records.Latest??records.NextRedo;
+        internal bool WaitingForBoundDeletion=>session.Accepted&&session.Asset!=null&&(areaCapture||automaticBoundCapture)||
+            networkAccepted&&!networkRestoring&&networkPending?.DirectBoundDeletion==true;
+        internal bool HasOwnerBoundUndo=>records.Latest?.FollowNativeOwner==true||networkHistory.Latest?.DirectBoundDeletion==true;
         private Record restoring;
         private GraphValue[] beforeGraph,afterGraph;
         private PrefabBase armedAsset;
@@ -84,7 +89,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             try {
                 var candidate=Candidate(undo);
                 if(disabled||Busy||candidate==null||!context.EditorAvailable||context.DialogBusy||!OwnerMatches(candidate))return false;
-                if(Root!=null&&!ReferenceEquals(Root,candidate.Asset))return false;
+                if(!candidate.FollowNativeOwner && Root!=null&&!ReferenceEquals(Root,candidate.Asset))return false;
                 var prefabSystem=world.GetExistingSystemManaged<PrefabSystem>();
                 return !((IDictionary)updateMap.GetValue(prefabSystem)).Contains(candidate.Asset) &&
                     (undo?candidate.After:candidate.Before).Matches(candidate.Asset) && (candidate.Area?AreaGraphMatches(undo?candidate.AfterAreas:candidate.BeforeAreas,candidate)&&AreaCompanionsMatch(candidate)&&candidate.AreaReferences.All(p=>NestedReferenceMatches(p.Key,p.Value)):GraphMatches(undo?candidate.AfterGraph:candidate.BeforeGraph,candidate.Owner)) && BoundRecordCompanionsMatch(candidate,!undo) && NestedStateMatches(candidate,!undo,false);

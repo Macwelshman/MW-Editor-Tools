@@ -8,6 +8,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
  public sealed partial class PropReplacerSystem {
   internal Func<bool> CanRecordUndo;
   internal Action<ReplacementUndoAction> RecordUndo;
+  private bool ReplacementHistoryReady => RecordUndo==null||CanRecordUndo?.Invoke()==true;
   private string replacementUndoBlockReason;
   private bool ReplacementUndoBlocked(string reason){if(reason!=replacementUndoBlockReason){replacementUndoBlockReason=reason;MW.EditorTools.Mod.Log.Info("Replacement Undo blocked: "+reason);}return false;}
   private sealed class ReplacementSourceGuard {

@@ -196,6 +196,11 @@ namespace MW.EditorTools.Modules.PropReplacer {
    var guardWeight=ReplacementGuards(row).Sum(g=>g.Values.Sum(v=>v.Weight));
    if(before.Weight+after.Weight+guardWeight+plan.Witnesses.Sum(w=>w.Lanes.Length)>500000)throw new NotSupportedException("Surface replacement exceeds the snapshot budget.");
    ApplySurfaceReplacement(row,plan,after,before,true);
+   if(RecordUndo!=null)RecordSurfaceReplacement(row,original,replacement,indices,plan,before,after,selected);
+   status=(plan.Rendered?"Updating ":"Replaced ")+indices.Length+(original is SurfacePrefab?(indices.Length==1?" surface":" surfaces"):(indices.Length==1?" area":" areas"))+" to "+replacement.name+". Destination boundaries, settings and companion references retained.";
+   MW.EditorTools.Mod.Log.Info("Surface reference replacement: retained "+plan.Live.Length+" live entities; source rows="+string.Join(",",indices));
+  }
+  private void RecordSurfaceReplacement(Row row,PrefabBase original,PrefabBase replacement,int[] indices,SurfacePlan plan,PrefabSnapshot before,PrefabSnapshot after,PrefabBase selected){
    var guards=ReplacementGuards(row);
    var related=new[]{selected,row.Root,original,replacement};
    Func<bool> valid=()=>context?.EditorAvailable==true&&(context.Asset==null||related.Any(p=>ReferenceEquals(context.Asset,p)));
@@ -222,8 +227,6 @@ namespace MW.EditorTools.Modules.PropReplacer {
     ApplySurfaceReplacement(row,reverse,before,after);
     surfaceRenderUndo=reverse.Rendered;status=reverse.Rendered?"Restoring original surface material. Boundary and settings retained.":"Area replacement undone. Boundary, settings and companion references retained.";MW.EditorTools.Mod.Log.Info(status);return true;
    },valid));
-   status=(plan.Rendered?"Updating ":"Replaced ")+indices.Length+(original is SurfacePrefab?(indices.Length==1?" surface":" surfaces"):(indices.Length==1?" area":" areas"))+" to "+replacement.name+". Destination boundaries, settings and companion references retained.";
-   MW.EditorTools.Mod.Log.Info("Surface reference replacement: retained "+plan.Live.Length+" live entities; source rows="+string.Join(",",indices));
   }
  }
 }

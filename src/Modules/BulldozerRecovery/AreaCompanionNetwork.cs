@@ -115,6 +115,65 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             }).ToArray();
             return new AreaCompanionNetwork{Owner=actual.Owner,Items=items,Anchors=actual.Anchors,ConnectedRoad=actual.ConnectedRoad,RootNets=actual.RootNets,RootLanes=actual.RootLanes};
         }
+        // The prefab rebuild resamples the generated pedestrian ribbons. Compare
+        // their horizontal geometry before the full graph checks typed links.
+        internal AreaCompanionNetwork ProjectRebuiltPedestrianHeights(AreaCompanionNetwork live,ISet<int> adjustedEdges=null) {
+            var generated=Items.Where(Eligible).ToArray();
+            if(generated.Length==0||live.Owner!=Owner)return live;
+            var items=live.Items.Select(item=>{
+                if(!Eligible(item))return item;
+                bool followsAdjustedEdge=adjustedEdges!=null&&(adjustedEdges.Contains(item.Owner.Index)||
+                    adjustedEdges.Contains(item.Lane.m_StartNode.GetOwnerIndex())||
+                    adjustedEdges.Contains(item.Lane.m_EndNode.GetOwnerIndex()));
+                float horizontal=followsAdjustedEdge?.002f:.0001f;
+                float length=followsAdjustedEdge?.003f:.0001f;
+                var matches=generated.Where(old=>ReferenceEquals(old.Prefab,item.Prefab)&&
+                    SameRibbon(old.Curve.m_Bezier,item.Curve.m_Bezier,horizontal)&&math.isfinite(item.Curve.m_Length)&&
+                    math.abs(old.Curve.m_Length-item.Curve.m_Length)<length).ToArray();
+                if(matches.Length!=1)return item;
+                var copy=item.DetachedCopy();copy.Curve=matches[0].Curve;return copy;
+            }).ToArray();
+            return new AreaCompanionNetwork{Owner=live.Owner,ConnectedRoad=live.ConnectedRoad,Anchors=live.Anchors,
+                RootNets=live.RootNets,RootLanes=live.RootLanes,Items=items};
+
+            static bool Eligible(Item item)=>item.HasPedestrian&&item.HasLane&&item.HasCurve&&!item.HasLocal&&
+                !item.HasEdge&&!item.HasNode&&!item.HasContainer;
+            static bool SameRibbon(Colossal.Mathematics.Bezier4x3 a,Colossal.Mathematics.Bezier4x3 b,float horizontal)=>
+                SamePoint(a.a,b.a,horizontal)&&SamePoint(a.b,b.b,horizontal)&&SamePoint(a.c,b.c,horizontal)&&SamePoint(a.d,b.d,horizontal);
+            static bool SamePoint(float3 a,float3 b,float horizontal)=>math.lengthsq(a.xz-b.xz)<horizontal*horizontal&&math.abs(a.y-b.y)<.01f;
+        }
+        // On a repeated path rebuild the native runtime curve can retain the
+        // same endpoints and horizontal shape while resampling interior heights.
+        // The caller already verified the complete restored source payload.
+        internal AreaCompanionNetwork ProjectRebuiltPedestrianEdges(AreaCompanionNetwork live){
+            if(live.Owner!=Owner)return live;
+            var originals=Items.Where(item=>PedestrianEdge(item,Items)&&Finite(item.Local.m_Curve)).ToArray();
+            if(originals.Length==0)return live;
+            var projected=live.Items.Select(item=>{
+                if(!PedestrianEdge(item,live.Items))return item;
+                var candidates=originals.Where(old=>ReferenceEquals(old.Prefab,item.Prefab)&&
+                    CanRestoreLocal(old.Local,item.Local)&&MatchingCurve(old.Curve,item.Curve)).ToArray();
+                if(candidates.Length!=1)return item;
+                var copy=item.DetachedCopy();
+                var curve=copy.Curve.m_Bezier;
+                curve.b.y=candidates[0].Curve.m_Bezier.b.y;
+                curve.c.y=candidates[0].Curve.m_Bezier.c.y;
+                copy.Curve.m_Bezier=curve;
+                return copy;
+            }).ToArray();
+            return new AreaCompanionNetwork{Owner=live.Owner,ConnectedRoad=live.ConnectedRoad,Anchors=live.Anchors,
+                RootNets=live.RootNets,RootLanes=live.RootLanes,Items=projected};
+
+            bool PedestrianEdge(Item item,Item[] graph)=>item.HasEdge&&!item.HasLane&&item.HasLocal&&item.HasCurve&&
+                item.Owner==Owner&&item.SubLanes.Length>0&&item.SubLanes.All(lane=>graph.Any(child=>
+                    child.Id==lane.m_SubLane&&child.Owner==item.Id&&child.HasLane&&child.HasPedestrian));
+            static bool MatchingCurve(Game.Net.Curve a,Game.Net.Curve b){
+                var x=a.m_Bezier;var y=b.m_Bezier;
+                return Near(x.a,y.a,true)&&Near(x.d,y.d,true)&&Interior(x.b,y.b)&&Interior(x.c,y.c)&&
+                    math.isfinite(a.m_Length)&&math.isfinite(b.m_Length)&&math.abs(a.m_Length-b.m_Length)<1e-4f;
+            }
+            static bool Interior(float3 a,float3 b)=>math.lengthsq(a.xz-b.xz)<1e-8f&&math.abs(a.y-b.y)<.01f;
+        }
         private bool TryMapCore(AreaCompanionNetwork actual,bool seeds,out Dictionary<Entity,Entity> map,out string refusal,bool compareLocal,bool nativeRounding,bool rebuiltObjects,bool diagnostics=false) {
             refusal=null;
             if(actual==null){map=null;return false;}

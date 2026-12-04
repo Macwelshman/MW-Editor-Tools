@@ -40,7 +40,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
     // them visible. Visible surfaces must actually use the replacement batch.
     if(plan.Live.All(id=>{var b=em.GetComponentData<Game.Areas.Batch>(id);return b.m_VisibleCount==0||b.m_BatchIndex==expected;})){
      surfaceRenderPending=null;
-     status=surfaceRenderUndo?"Surface replacement undone. Original surface material, boundary and settings restored.":"Surface replacement complete. Destination boundaries, settings and companion references preserved. Use Undo to restore it.";
+     status=surfaceRenderUndo?"Original surface material, boundary and settings restored.":"Surface replacement complete. Destination boundaries, settings and companion references preserved.";
      MW.EditorTools.Mod.Log.Info("Surface material refresh completed: retained="+plan.Live.Length+" expected batch="+expected);
     }
    }catch(Exception error){

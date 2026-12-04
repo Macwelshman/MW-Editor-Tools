@@ -8,13 +8,13 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private NestedNode[][] nestedForest;
         private Entity nestedForestTarget;
         private Dictionary<PrefabBase,Payload> nestedForestReferences;
-        private void CaptureNestedForest(Entity target,PrefabBase[] rootTypes=null){
+        private void CaptureNestedForest(Entity target,PrefabBase[] rootTypes=null,bool groundProof=false){
             nestedForest=null;nestedForestReferences=null;
             if(nestedFixture==null)return;
             var owner=world.EntityManager.GetComponentData<Game.Common.Owner>(target).m_Owner;
             var roots=NestedRoots(rootTypes??AdoptedNestedTypes,owner);
             if(!roots.Contains(target))return;
-            var image=roots.Select(root=>CaptureNestedImage(root,false)).ToArray();
+            var image=roots.Select(root=>CaptureNestedImage(root,false,areaCompanion:groundProof)).ToArray();
             if(image.Length<1)return;
             if(image.Any(group=>!AllowedBoundTopology(group)||group[0].Owner!=image[0][0].Owner))throw new NotSupportedException("Prop groups require bounded topology and one direct owner.");
             foreach(var group in image)OrdinaryGroupSupported(group);

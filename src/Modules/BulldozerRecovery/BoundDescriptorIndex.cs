@@ -54,7 +54,9 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var projected=math.mul(math.inverse(owner.m_Rotation),world.m_Position-owner.m_Position);
             return local.m_ParentMesh==-1&&math.abs(local.m_Position.y)<0.0001f&&math.abs(projected.y)<0.0001f;
         }
-        internal static int ResolveNative(ObjectSubObjectInfo[] rows,PrefabBase prefab,LocalTransformCache local,Game.Objects.Transform owner,Game.Objects.Transform world) {
+        internal static int ResolveNative(ObjectSubObjectInfo[] rows,PrefabBase prefab,LocalTransformCache local,Game.Objects.Transform owner,Game.Objects.Transform world) =>
+            ResolveWithGroundProof(rows,prefab,local,owner,world,null);
+        internal static int ResolveWithGroundProof(ObjectSubObjectInfo[] rows,PrefabBase prefab,LocalTransformCache local,Game.Objects.Transform owner,Game.Objects.Transform world,Func<int> groundSource) {
             // An existing exact association, including any ambiguity, takes priority.
             if(rows!=null&&rows.Any(row=>ExactRow(row,prefab,local)))return Resolve(rows,prefab,local);
             var projected=local;projected.m_Position=NativePosition(owner,world,local);
@@ -67,6 +69,10 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 grounded.m_Rotation=projected.m_Rotation;
                 if(rows!=null&&rows.Any(row=>ExactRow(row,prefab,grounded)))return Resolve(rows,prefab,grounded);
             }
+            if(groundSource!=null){
+                int index=groundSource();
+                if(index>=0)return index;
+            }
             try{return Resolve(rows,prefab,projected);}catch(NotSupportedException error){throw new NotSupportedException(error.Message+"; native position="+Position(projected.m_Position)+" native rotation="+Rotation(projected.m_Rotation)+" world-local rotation="+Rotation(math.mul(math.inverse(owner.m_Rotation),world.m_Rotation))+" owner="+Position(owner.m_Position)+"/"+Rotation(owner.m_Rotation)+" world="+Position(world.m_Position)+"/"+Rotation(world.m_Rotation),error);}
         }
         internal static LocalTransformCache ForNativeSource(ObjectSubObjectInfo[] rows,PrefabBase prefab,LocalTransformCache local,Game.Objects.Transform owner,Game.Objects.Transform world) {
@@ -75,15 +81,22 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             // Original snapshots, world placement and attachments stay intact.
             local.m_PrefabSubIndex=index;local.m_Position=rows[index].m_Position;local.m_Rotation=rows[index].m_Rotation;return local;
         }
-        internal static bool NativeRows(ObjectSubObjectInfo[] before,ObjectSubObjectInfo[] after,PrefabBase[] prefabs,LocalTransformCache[] locals,Game.Objects.Transform[] worlds,Game.Objects.Transform owner) {
+        internal static bool NativeRows(ObjectSubObjectInfo[] before,ObjectSubObjectInfo[] after,PrefabBase[] prefabs,LocalTransformCache[] locals,Game.Objects.Transform[] worlds,Game.Objects.Transform owner,bool sourceIndicesProved=false,float?[] nativeTreeAges=null) {
             if(before==null||after==null||before.Length!=prefabs.Length||locals.Length!=prefabs.Length||worlds.Length!=prefabs.Length)return false;
+            if(nativeTreeAges!=null&&nativeTreeAges.Length!=prefabs.Length)return false;
             if(DescriptorPermutation.Matches(before,after))return true;
             var normalized=(ObjectSubObjectInfo[])PrefabSnapshot.Take(before).Materialize();var used=new System.Collections.Generic.HashSet<int>();
             for(int i=0;i<prefabs.Length;i++){
-                int row=ResolveNative(before,prefabs[i],locals[i],owner,worlds[i]);if(!used.Add(row))return false;
+                // Surface deletion captures each root against a unique source before Apply.
+                // Its compiled OnGround proof can explain why saved and live heights differ.
+                int row=sourceIndicesProved?locals[i].m_PrefabSubIndex:ResolveNative(before,prefabs[i],locals[i],owner,worlds[i]);
+                if(row<0||row>=before.Length||!used.Add(row)||before[row]==null||
+                    !ReferenceEquals(before[row].m_Object,prefabs[i])||before[row].m_ParentMesh!=locals[i].m_ParentMesh||
+                    before[row].m_Probability!=locals[i].m_Probability||before[row].m_GroupIndex!=locals[i].m_GroupIndex)return false;
                 if(!after.Any(a=>PrefabSnapshot.Take(before[row]).Matches(a))){
                     normalized[row].m_Position=NativePosition(owner,worlds[i],locals[i]);
                     normalized[row].m_Rotation=NativeRotation(owner,worlds[i],locals[i]);
+                    if(nativeTreeAges?[i] is float age&&math.isfinite(age))normalized[row].m_Age=age;
                     if(NearGround(owner,worlds[i],locals[i])){
                         var zero=(ObjectSubObjectInfo)PrefabSnapshot.Take(normalized[row]).Materialize();zero.m_Position=locals[i].m_Position;zero.m_Position.y=0;
                         if(after.Any(a=>PrefabSnapshot.Take(zero).Matches(a)))normalized[row]=zero;

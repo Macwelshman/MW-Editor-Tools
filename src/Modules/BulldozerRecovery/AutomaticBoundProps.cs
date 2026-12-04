@@ -20,19 +20,19 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             PrefabBase capturedAsset=null;
             AutomaticBoundCapture.TryEnable(true,false,true,owned,()=> {
                 var asset=TargetAsset(tool,true);
-                if (asset==null || (Root!=null&&!ReferenceEquals(asset,Root)) || asset.isReadOnly || asset is AssetStampPrefab ||
-                    asset.components.Any(c=>c is ActivityLocation)) {Status="Prop Undo unavailable: the writable owning asset could not be resolved or differs from the inspector.";Mod.Log.Info(Status);return false;}
+                if (asset==null || asset.isReadOnly || asset is AssetStampPrefab ||
+                    asset.components.Any(c=>c is ActivityLocation)) {Status="Prop Undo unavailable: the writable owning asset could not be resolved.";Mod.Log.Info(Status);return false;}
                 if (!UseOrdinaryNestedGroup(asset,observedOwner)) return false;
                 capturedAsset=asset;
                 // Automatic capture must never run the diagnostic preparation edit.
-                // Refuse stale native cache indices instead of synchronizing the asset here.
+                // Capture resolves each index with a native placement witness.
                 var rows=asset.GetComponent<ObjectSubObjects>()?.m_SubObjects;
-                var groups=NestedRoots(AdoptedNestedTypes,observedOwner).Select(root=>CaptureNestedImage(root,false)).ToArray();
+                var groups=NestedRoots(AdoptedNestedTypes,observedOwner).Select(root=>CaptureNestedImage(root,false,areaCompanion:true)).ToArray();
+                var indices=new System.Collections.Generic.HashSet<int>();
                 foreach (var group in groups) {
                     var root=group[0]; int index=root.Local.m_PrefabSubIndex;
                     if (root.Owner!=observedOwner || rows==null || index<0 || index>=rows.Length || rows[index]==null ||
-                        !ReferenceEquals(rows[index].m_Object,root.Prefab) || !rows[index].m_Position.Equals(root.Local.m_Position) ||
-                        !rows[index].m_Rotation.Equals(root.Local.m_Rotation)) {
+                        !ReferenceEquals(rows[index].m_Object,root.Prefab) || !indices.Add(index)) {
                         Status="Prop Undo unavailable: native placement cache does not match the asset descriptors.";
                         Mod.Log.Info(Status); return false;
                     }
@@ -41,6 +41,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             },()=> {
                 ClearMain(); ClearRecord();
                 armedAsset=capturedAsset; armed=nestedArmed=nestedForestArmed=true; lastArmed=false;
+                automaticBoundCapture=true;
                 manualNestedHistory=true; nestedTestAsset=null; nestedTestStep=0;
                 Status="Automatic prop Undo ready.";
                 Mod.Log.Info("Automatic bound prop Undo enabled after read-only validation; asset="+armedAsset.name);

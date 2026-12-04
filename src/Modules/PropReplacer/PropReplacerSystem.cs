@@ -159,7 +159,7 @@ namespace MW.EditorTools.Modules.PropReplacer
             if(oldReference==null)throw new InvalidOperationException("The destination row has no replaceable prefab reference.");
             if(ReferenceEquals(oldReference,clipboard.Replacement)){status="Destination already uses "+clipboard.Replacement.name+".";return;}
             if(PasteBlockReason.Length>0)throw new NotSupportedException(PasteBlockReason);
-            if(CanRecordUndo?.Invoke()!=true||RecordUndo==null)throw new InvalidOperationException("Enable Undo recovery and finish pending editor operations before replacing.");
+            if(!ReplacementHistoryReady)throw new InvalidOperationException("Finish pending editor operations before replacing.");
             if(row.Value is ObjectSubAreaInfo){ReplaceSurface(row,batch,oldReference);return;}
             var before=PrefabSnapshot.Take(row.ListField.GetValue(row.Owner));int changed=0;bool dirty=row.Root.isDirty;
             var indices=Enumerable.Range(0,row.List.Count).Where(i=>row.List[i]!=null&&row.List[i].GetType()==clipboard.RowType&&(batch?ReferenceEquals(row.ReferenceField.GetValue(row.List[i]),oldReference):ReferenceEquals(row.List[i],row.Value))).ToArray();
@@ -178,8 +178,10 @@ namespace MW.EditorTools.Modules.PropReplacer
                 if(changed==0)throw new InvalidOperationException("No matching elements were found.");
                 row.Root.isDirty=true;Refresh(row.Root,row.Ancestors);
                 WatchNativeFoliage(foliage,row,before);
-                var after=PrefabSnapshot.Take(row.ListField.GetValue(row.Owner));
-                RecordUndo(MakeReplacementUndo(row,before,after,oldReference,replacement,indices,selectedAsset,ReplacementGuards(row)));
+                if(RecordUndo!=null){
+                    var after=PrefabSnapshot.Take(row.ListField.GetValue(row.Owner));
+                    RecordUndo(MakeReplacementUndo(row,before,after,oldReference,replacement,indices,selectedAsset,ReplacementGuards(row)));
+                }
                 status=(batch?"Replaced "+changed+" matching "+row.Label.ToLowerInvariant()+(changed==1?" element":" elements"):"Replaced selected "+row.Label.ToLowerInvariant())+" with "+clipboard.Replacement.name+". Destination placement and row settings were preserved.";
             }
             catch(Exception error)

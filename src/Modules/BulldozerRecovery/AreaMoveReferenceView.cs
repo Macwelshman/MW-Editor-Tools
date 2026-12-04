@@ -8,7 +8,13 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
         private BoundCompanions CaptureAreaReferenceView(BoundCompanions expected,Entity owner,bool allowInvalidLocal){
             var actual=CaptureBoundCompanions(owner,true,allowInvalidLocal);
             var entry=networkPending;
-            if(!networkRestoring||entry==null||!entry.AreaMove||!ReferenceEquals(expected,entry.CompanionMap))return actual;
+            if(!networkRestoring||entry==null||!ReferenceEquals(expected,entry.CompanionMap))return actual;
+            if(entry.DirectBoundDeletion&&entry.RollbackOf==null){
+                if(!NetworkOwnerValid(entry)||!entry.Before.Matches(entry.Asset)||!NormalizeNetworkDeletionAreas(entry,actual))
+                    throw new NotSupportedException("Restored bound area does not match its source and terrain projection.");
+                return actual;
+            }
+            if(!entry.AreaMove)return actual;
             if(!NetworkOwnerValid(entry)||!entry.Before.Matches(entry.Asset)||expected.Areas.Length!=actual.Areas.Length)
                 throw new NotSupportedException("Area reference preflight: source, owner or area count changed.");
             var rows=NetworkRows<ObjectSubAreaInfo>(entry.Before,"ObjectSubAreas.m_SubAreas");
@@ -33,7 +39,8 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var used=new HashSet<Entity>();
             foreach(var area in expected.Areas){var matches=actual.Areas.Where(a=>!used.Contains(a.Original)&&AreaEqual(area,a)).ToArray();
                 if(matches.Length!=1)return false;used.Add(matches[0].Original);}
-            return MapAreaLanes(expected,actual,map,false,native,strictLocal);
+            return MapAreaLanes(expected,actual,map,false,native,strictLocal,
+                explain:networkPending?.DirectBoundDeletion==true&&UnityEngine.Time.frameCount-networkFrame>=120,terrainAreas:actual.NativeAreas);
         }
     }
 }

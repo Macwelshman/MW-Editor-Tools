@@ -70,11 +70,11 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             var targets=new HashSet<Entity>();
             foreach(var point in points)if(point.m_OriginalEntity!=Entity.Null)targets.Add(point.m_OriginalEntity);
             if(targets.Count!=1)throw new NotSupportedException("Nested group requires one native target.");
-            var root=targets.Single();var image=CaptureNestedImage(root);
+            var root=targets.Single();var image=CaptureNestedImage(root,areaCompanion:automaticBoundCapture);
             bool simpleTarget=image.Length==1&&nestedForestArmed;
             if(simpleTarget)OrdinaryGroupSupported(image);
             var rootTypes=simpleTarget?AdoptedNestedTypes.Concat(new[]{image[0].Prefab}).Distinct().ToArray():AdoptedNestedTypes;
-            forestBefore=null;if(nestedForestArmed){CaptureNestedForest(root,rootTypes);if(nestedForest==null)throw new NotSupportedException("No placed prop group available.");forestBefore=nestedForest;if(MatchForest(forestBefore,forestBefore)==null)throw new NotSupportedException("Prop group positions are ambiguous.");}
+            forestBefore=null;if(nestedForestArmed){CaptureNestedForest(root,rootTypes,automaticBoundCapture);if(nestedForest==null)throw new NotSupportedException("No placed prop group available.");forestBefore=nestedForest;if(MatchForest(forestBefore,forestBefore)==null||forestBefore.Select(g=>g[0].Local.m_PrefabSubIndex).Distinct().Count()!=forestBefore.Length)throw new NotSupportedException("Prop group positions or source rows are ambiguous.");}
             // Only the explicitly adopted root identity and bounded topology can enter recovery.
             if(!AllowedBoundTopology(image)||image[0].Owner!=observedOwner||(!simpleTarget&&!AdoptedNestedTypes.Any(prefab=>ReferenceEquals(image[0].Prefab,prefab)))||(!nestedForestArmed&&NestedRoots(AdoptedNestedTypes).Single()!=root))
                 throw new NotSupportedException("The nested prop topology or owner does not match the supported group.");
@@ -91,11 +91,18 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             foreach(var pair in nestedReferences)if(!NestedReferenceMatches(pair.Key,pair.Value)){Mod.Log.Info("Nested removal refused: referenced payload changed "+pair.Key.name);return false;}
             const string key="ObjectSubObjects.m_SubObjects";
             var original=(ObjectSubObjectInfo[])before.Values[key].Materialize();
-            int descriptor=nestedBefore[0].Local.m_PrefabSubIndex;int matches=forestBefore!=null?(descriptor>=0&&descriptor<original.Length&&ReferenceEquals(original[descriptor].m_Object,nestedBefore[0].Prefab)&&original[descriptor].m_Position.Equals(nestedBefore[0].Local.m_Position)&&original[descriptor].m_Rotation.Equals(nestedBefore[0].Local.m_Rotation)?1:0):original.Count(value=>ReferenceEquals(value.m_Object,nestedBefore[0].Prefab));
+            int descriptor=nestedBefore[0].Local.m_PrefabSubIndex;int matches=forestBefore!=null?(descriptor>=0&&descriptor<original.Length&&ReferenceEquals(original[descriptor]?.m_Object,nestedBefore[0].Prefab)&&(automaticBoundCapture||original[descriptor].m_Position.Equals(nestedBefore[0].Local.m_Position)&&original[descriptor].m_Rotation.Equals(nestedBefore[0].Local.m_Rotation))?1:0):original.Count(value=>ReferenceEquals(value.m_Object,nestedBefore[0].Prefab));
             if(matches!=1){Mod.Log.Info("Nested removal refused: root descriptor occurrences="+matches);return false;}
             var retained=forestBefore!=null?original.Where((value,index)=>index!=descriptor).ToArray():original.Where(value=>!ReferenceEquals(value.m_Object,nestedBefore[0].Prefab)).ToArray();
             var actual=after.Values.ContainsKey(key)?(ObjectSubObjectInfo[])after.Values[key].Materialize():Array.Empty<ObjectSubObjectInfo>();
             bool entries=DescriptorPermutation.Matches(retained,actual);
+            if(!entries&&automaticBoundCapture&&forestBefore!=null){
+                var roots=forestBefore.Select(group=>group[0]).Where(node=>node.Original!=nestedBefore[0].Original).ToArray();
+                var locals=roots.Select(node=>{var local=node.Local;if(local.m_PrefabSubIndex>descriptor)local.m_PrefabSubIndex--;return local;}).ToArray();
+                entries=BoundDescriptorIndex.NativeRows(retained,actual,roots.Select(node=>node.Prefab).ToArray(),locals,
+                    roots.Select(node=>node.Data.Transform).ToArray(),boundBefore.Transform,sourceIndicesProved:true,
+                    nativeTreeAges:roots.Select(node=>node.HasTree?(float?)Game.Objects.ObjectUtils.CalculateTreeAge(node.Tree):null).ToArray());
+            }
             var changed=before.Fields.Where(field=>field.Owner.GetType().Name+"."+field.Field.Name!=key&&!AreaAncillaryMatches(field)&&!IsRetainedAreaRewrite(field)).Select(field=>field.Owner.GetType().Name+"."+field.Field.Name).ToArray();
             if(!entries||changed.Length!=0){
                 Mod.Log.Info("Nested removal refused: retained entries match="+entries+" expected="+retained.Length+" actual="+actual.Length+" other changed fields="+string.Join(",",changed));

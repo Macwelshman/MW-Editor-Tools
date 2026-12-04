@@ -11,7 +11,7 @@ namespace MW.EditorTools.Modules.PropReplacer {
         // owner, then snaps to the cache only within 1 cm / 1 degree. The cache
         // alone can therefore differ from the saved descriptor on uneven ground.
         internal static int Resolve(ObjectSubObjectInfo[] rows, PrefabBase prefab, LocalTransformCache cache,
-            Game.Objects.Transform pose, Game.Objects.Transform owner,bool[] groundSources=null) {
+            Game.Objects.Transform pose, Game.Objects.Transform owner,bool[] groundSources=null,bool allowSerializedGroundTilt=false) {
             var projected=Project(cache,pose,owner);
             var position=projected.m_Position;var rotation=projected.m_Rotation;
             // Native OnGround creation discards the authored local height. Only
@@ -23,7 +23,8 @@ namespace MW.EditorTools.Modules.PropReplacer {
                 var indexed=rows[cache.m_PrefabSubIndex];
                 // Native terrain alignment changes pitch and roll while retaining
                 // the authored horizontal forward heading, even on a slope.
-                bool groundAligned=indexed!=null&&SameRotation(indexed.m_Rotation,cache.m_Rotation)&&
+                bool groundAligned=indexed!=null&&(SameRotation(indexed.m_Rotation,cache.m_Rotation)||
+                    allowSerializedGroundTilt&&FoliageRebuildPolicy.SameGroundHeading(indexed.m_Rotation,cache.m_Rotation))&&
                     FoliageRebuildPolicy.SameGroundHeading(cache.m_Rotation,rotation);
                 int grounded=-1;
                 for(int i=0;i<rows.Length;i++) {

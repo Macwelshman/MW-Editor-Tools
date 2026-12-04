@@ -316,7 +316,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             undoTarget = target; undoWorld = CurrentWorld; undoState = State(target);
             pendingPasteTarget = null; staged = null; groupIndex = 0;
             if (target.Colors.active) LoadPalette();
-            status = "Pasted all Color Properties to " + target.Mesh.name + (created ? " and added the component." : ".") + " Undo will " + (created ? "remove the added component." : "restore the previous settings.");
+            status = "Pasted all Color Properties to " + target.Mesh.name + (created ? " and added the component." : ".");
         }
         void Apply()
         {
@@ -327,7 +327,7 @@ namespace MW.EditorTools.Modules.ColourVariations
             try { Refresh(target); }
             catch { target.Colors.m_ColorVariations = previous; Refresh(target); throw; }
             undo = previous; undoPaste = false; undoTarget = target; undoWorld = CurrentWorld; undoState = State(target); staged = null;
-            status = $"Applied {generated} {(generated == 1 ? "combination" : "combinations")}. Reselect the mesh if the inspector list is stale. MW Undo is available.";
+            status = $"Applied {generated} {(generated == 1 ? "combination" : "combinations")}. Reselect the mesh if the inspector list is stale.";
         }
         void Undo()
         {

@@ -48,15 +48,15 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
                 var owner=em.GetComponentData<Game.Common.Owner>(id).m_Owner;
                 if(!em.Exists(owner)||!em.HasComponent<PrefabRef>(owner)||em.HasComponent<Game.Common.Owner>(owner))throw new NotSupportedException("Area must belong directly to the edited asset.");
                 var asset=world.GetExistingSystemManaged<PrefabSystem>().GetPrefab<PrefabBase>(em.GetComponentData<PrefabRef>(owner));
-                if(asset==null||asset.isReadOnly||asset is AssetStampPrefab||asset.components.Any(c=>c is ActivityLocation)||
-                    (Root!=null&&!ReferenceEquals(Root,asset)))throw new NotSupportedException("Select the writable owning asset first.");
+                if(asset==null||asset.isReadOnly||asset is AssetStampPrefab||asset.components.Any(c=>c is ActivityLocation))
+                    throw new NotSupportedException("Area Undo could not resolve a supported writable owning asset.");
                 if(!em.HasComponent<Game.Objects.Transform>(owner))throw new NotSupportedException("The area owner must have a stable transform.");
                 if(em.HasComponent<SaveInstance>(owner)||((System.Collections.IDictionary)updateMap.GetValue(world.GetExistingSystemManaged<PrefabSystem>())).Contains(asset))throw new NotSupportedException("Wait for the pending native asset edit before deleting an area.");
                 var transform=em.GetComponentData<Game.Objects.Transform>(owner);
                 if(!math.all(math.isfinite(transform.m_Position))||!math.all(math.isfinite(transform.m_Rotation.value)))throw new NotSupportedException("Nonfinite area owner transform.");
                 var image=Capture(asset);var areas=CaptureAreas(owner);
                 if(!AreasMatch(areas,owner))throw new NotSupportedException("Area placements are ambiguous before deletion.");
-                areaProps=CaptureAreaProps(owner);areaEffects=CaptureAreaEffects(owner);areaNetwork=CaptureAreaNetwork(owner);
+                areaProps=CaptureAreaProps(owner,groundProof:true,nativeNetworkCompanion:true);areaEffects=CaptureAreaEffects(owner);areaNetwork=CaptureAreaNetwork(owner);
                 if((asset.GetComponent<ObjectSubObjects>()?.m_SubObjects?.Length??0)!=areaProps.Length||
                     (asset.GetComponent<EffectSource>()?.m_Effects?.Count??0)!=areaEffects.Length)throw new NotSupportedException("Area companion descriptors do not match their placed instances.");
                 areaReferences=areaProps.SelectMany(GroupReferences).Concat(areaEffects.Select(e=>e.Container))
@@ -127,8 +127,55 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             return true;
         }
         private bool AreaGraphMatches(AreaImage[] expected,Record entry) {
-            try{return AreasMatch(expected,entry.Owner)&&CompanionSourcesValid((entry.AreaSources??entry.AfterAreas).Select(a=>a.Original),CaptureAreas(entry.Owner).Select(a=>a.Original));}
-            catch(NotSupportedException){return false;}
+            try{
+                var live=CaptureAreas(entry.Owner);
+                var payload=ReferenceEquals(expected,entry.BeforeAreas)?entry.Before:entry.After;
+                return MatchAreaDeletionView(expected,live,payload,entry.Asset,out _)&&
+                    CompanionSourcesValid((entry.AreaSources??entry.AfterAreas).Select(a=>a.Original),live.Select(a=>a.Original));
+            }catch(NotSupportedException){return false;}
+        }
+
+        // A native prefab rebuild compiles LocalNodeCache from the restored
+        // descriptor. The previous live cache may predate its serialization.
+        private static bool MatchAreaDeletionView(AreaImage[] expected,AreaImage[] live,Payload payload,PrefabBase asset,out AreaImage[] view){
+            view=null;
+            if(expected.Length!=live.Length)return false;
+            var rows=NetworkRows<ObjectSubAreaInfo>(payload,"ObjectSubAreas.m_SubAreas");
+            if(rows.Length!=live.Length)return false;
+            var used=new HashSet<Entity>();
+            var normalized=new List<AreaImage>(live.Length);
+            bool? sourceMatches=null;
+            foreach(var old in expected){
+                var candidates=live.Where(now=>!used.Contains(now.Original)&&(AreaEqual(old,now)||
+                    (sourceMatches??=payload.Matches(asset))&&AreaDeletionNativePolygon(old,now,rows))).ToArray();
+                if(candidates.Length!=1)return false;
+                var actual=candidates[0];
+                var projected=actual.WithLocal(old.Local);projected.Nodes=old.Nodes;
+                used.Add(actual.Original);normalized.Add(projected);
+            }
+            view=normalized.ToArray();
+            return true;
+        }
+
+        private static bool AreaDeletionNativePolygon(AreaImage before,AreaImage actual,ObjectSubAreaInfo[] rows){
+            var metadata=actual.WithLocal(before.Local);metadata.Nodes=before.Nodes;
+            if(!AreaEqual(before,metadata)||before.Local.Length!=actual.Local.Length||before.Nodes.Length!=actual.Nodes.Length)return false;
+            var matches=rows.Where(row=>AreaRemovalPolicy.ValidRow(row)&&ReferenceEquals(row.m_AreaPrefab,actual.Prefab)&&
+                row.m_NodePositions.Length==actual.Local.Length&&actual.Local.Select((cache,i)=>
+                    (row.m_ParentMeshes?[i]??-1)==cache.m_ParentMesh&&math.distancesq(row.m_NodePositions[i],cache.m_Position)<1e-8f).All(v=>v)).ToArray();
+            if(matches.Length!=1&&!before.Local.SequenceEqual(actual.Local))return false;
+            for(int i=0;i<before.Nodes.Length;i++){
+                var old=before.Nodes[i];var live=actual.Nodes[i];
+                var oldCache=before.Local[i];var newCache=actual.Local[i];
+                if(oldCache.m_ParentMesh!=newCache.m_ParentMesh||!old.m_Elevation.Equals(live.m_Elevation)||
+                    math.distancesq(old.m_Position.xz,live.m_Position.xz)>=1e-8f||
+                    math.distancesq(oldCache.m_Position.xz,newCache.m_Position.xz)>=1e-8f)return false;
+                if(oldCache.m_ParentMesh!=-1||old.m_Elevation!=float.MinValue){
+                    if(math.distancesq(oldCache.m_Position,newCache.m_Position)>=1e-8f||
+                        math.distancesq(old.m_Position,live.m_Position)>=1e-8f)return false;
+                }else if(math.abs(old.m_Position.y-live.m_Position.y)>=.01f)return false;
+            }
+            return true;
         }
         private static bool AreaAncillaryMatches(FieldValue field) {
             var current=field.Field.GetValue(field.Owner);
@@ -147,7 +194,7 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             if(deleted==null||!AreaRemovalPolicy.ReferencesAfterRemoval(beforeRows,afterRows,deleted.Prefab as AreaPrefab)){Mod.Log.Info("Area removal refused: descriptor references/counts differ from the captured target; before="+beforeRows.Length+" after="+afterRows.Length);return false;}
             var retained=original.Components.Where(c=>!(c is ObjectSubAreas)).ToArray();
             var actual=current.Components.Where(c=>!(c is ObjectSubAreas)).ToArray();
-            var changed=original.Fields.Where(f=>!(f.Owner is ObjectSubAreas)).Where(f=>!AreaAncillaryMatches(f)).Select(f=>f.Owner.GetType().Name+"."+f.Field.Name).ToArray();
+            var changed=original.Fields.Where(f=>!(f.Owner is ObjectSubAreas)).Where(f=>!AreaDeletionCompanionMatches(f)).Select(f=>f.Owner.GetType().Name+"."+f.Field.Name).ToArray();
             if(!retained.SequenceEqual(actual)||changed.Length!=0){Mod.Log.Info("Area removal refused: componentShape="+retained.SequenceEqual(actual)+" changed="+string.Join(",",changed));return false;}
             if(afterRows.Length>0&&(!original.Shape(asset)||!original.Active.SequenceEqual(current.Active)))return false;
             if(afterRows.Length==0&&current.Components.Any(c=>c is ObjectSubAreas))return false;
@@ -156,6 +203,18 @@ namespace MW.EditorTools.Modules.BulldozerRecovery {
             // capture stability window must match these after deferred updates.
             afterAreas=beforeAreas.Where(a=>a.Original!=deletedArea).ToArray();
             return true;
+        }
+        private bool AreaDeletionCompanionMatches(FieldValue field) {
+            if(AreaAncillaryMatches(field))return true;
+            if(!(field.Owner is ObjectSubObjects)||field.Field.Name!="m_SubObjects"||areaProps==null)return false;
+            var roots=areaProps.Select(group=>group[0]).ToArray();
+            try{
+                return BoundDescriptorIndex.NativeRows((ObjectSubObjectInfo[])field.Data.Materialize(),
+                    (ObjectSubObjectInfo[])field.Field.GetValue(field.Owner),roots.Select(root=>root.Prefab).ToArray(),
+                    roots.Select(root=>root.Local).ToArray(),roots.Select(root=>root.Data.Transform).ToArray(),
+                    areaOwnerTransform,sourceIndicesProved:true,nativeTreeAges:roots.Select(root=>root.HasTree
+                        ? (float?)Game.Objects.ObjectUtils.CalculateTreeAge(root.Tree) : null).ToArray());
+            }catch(NotSupportedException error){Mod.Log.Info("Area companion normalization refused: "+error.Message);return false;}
         }
         private static bool AreaTargetShape(Payload target,PrefabBase asset){
             var actual=asset.components.Where(c=>!(c is ObjectSubAreas)).ToArray();var expected=target.Components.Where(c=>!(c is ObjectSubAreas)).ToArray();
