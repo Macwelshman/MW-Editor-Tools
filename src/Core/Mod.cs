@@ -11,6 +11,7 @@ namespace MW.EditorTools
     {
         internal static readonly ILog Log = LogManager.GetLogger("MWEditorTools").SetShowsErrorsInUI(true);
         private ListRecovery recovery;
+        private Modules.PackageAppend.PackagePanelAppend packageAppend;
         private Services.StickyAssetBrowser stickyAssetBrowser;
         private GameObject host; private MW.EditorTools.UI.EditorToolsUISystem ui;
         private MW.EditorTools.Modules.MultiSave.MultiSaveSystem multiSave;
@@ -37,6 +38,9 @@ namespace MW.EditorTools
             try
             {
                 Log.Info("MW Editor Tools " + typeof(Mod).Assembly.GetName().Version + " loading.");
+                if (typeof(Game.UI.Editor.PrefabToolPanelSystem).Module.ModuleVersionId == VerifiedGameBuild.Beta170Game)
+                    try { packageAppend = new Modules.PackageAppend.PackagePanelAppend(); }
+                    catch (Exception error) { Log.Warn("Add to Existing Package unavailable: " + error.Message); }
                 host = new GameObject("MW Editor Tools — component confirmation");
                 UnityEngine.Object.DontDestroyOnLoad(host);
                 var settings = MW.EditorTools.Settings.EditorToolsSettings.Load();
@@ -177,6 +181,8 @@ namespace MW.EditorTools
                 } catch (Exception error) {
                     Log.Error(error, "MW Editor Tools: Options registration failed; editor tools remain active.");
                     ReleaseOptions();
+            Cleanup(() => packageAppend?.Dispose(), "package append");
+            packageAppend = null;
                 }
             }
             catch (Exception error)
@@ -191,6 +197,8 @@ namespace MW.EditorTools
             Cleanup(() => ui?.EndToEnd?.Dispose(), "End-to-End placement");
             if (ui != null) ui.EndToEnd = null;
             ReleaseOptions();
+            Cleanup(() => packageAppend?.Dispose(), "package append");
+            packageAppend = null;
             var oldEnvironment=environment;environment=null;
             Cleanup(()=>oldEnvironment?.Stop(),"Environment");
             var oldSurfaceRenderer=surfaceRenderer;surfaceRenderer=null;

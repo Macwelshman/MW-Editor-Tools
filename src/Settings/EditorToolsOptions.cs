@@ -17,6 +17,7 @@ namespace MW.EditorTools.Settings
     [SettingsUIKeyboardAction("BrowserEffects", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserSurfaces", ActionType.Button)]
     [SettingsUIKeyboardAction("BrowserLights", ActionType.Button)]
+    [SettingsUIKeyboardAction("BrowserFind", ActionType.Button)]
     [SettingsUITabOrder("KeyboardShortcuts", "Tools", "Environment")]
     [SettingsUIGroupOrder("Interface", "Browser", "Recovery", "Window", "EnvironmentToggle", "Preset")]
     [SettingsUIShowGroupName("Interface", "Browser", "Recovery", "Window", "Preset")]
@@ -27,9 +28,10 @@ namespace MW.EditorTools.Settings
         private readonly Action resetPosition;
         private readonly EnvironmentSettings environment;
         private readonly ProxyBinding hideUITemplate;
+        private readonly ProxyBinding findTemplate;
         private readonly ProxyBinding[] browserTemplates;
         internal EditorToolsOptions(IMod mod, EditorToolsSettings settings, ListRecovery history, Action reset, EnvironmentSettings preset = null) : base(mod)
-        { current = settings; recovery = history; resetPosition = reset; environment = preset; hideUITemplate = HideUIShortcut.WithModifiers(BuildingsShortcut.modifiers); browserTemplates=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut}; ReadCurrent(); }
+        { current = settings; recovery = history; resetPosition = reset; environment = preset; hideUITemplate = HideUIShortcut.WithModifiers(BuildingsShortcut.modifiers); findTemplate=FindShortcut; browserTemplates=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut}; ReadCurrent(); }
         [SettingsUISection("KeyboardShortcuts", "Interface")] public bool EnableHideUIShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Interface"), SettingsUIKeyboardBinding(BindingKeyboard.Backquote, "HideUI")]
         public ProxyBinding HideUIShortcut { get; set; }
@@ -48,6 +50,9 @@ namespace MW.EditorTools.Settings
         [SettingsUISection("Tools", "Window"), SettingsUIButton]
         public bool ResetWindowPosition { set { resetPosition(); } }
         [SettingsUISection("KeyboardShortcuts", "Browser")] public bool EnableBrowserShortcuts { get; set; }
+        [SettingsUISection("KeyboardShortcuts", "Browser")] public bool EnableFindShortcut { get; set; }
+        [SettingsUISection("KeyboardShortcuts", "Browser"), SettingsUIKeyboardBinding(BindingKeyboard.S, "BrowserFind", ctrl: true, shift: true)]
+        public ProxyBinding FindShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Browser"), SettingsUIKeyboardBinding(BindingKeyboard.B, "BrowserBuildings", alt: true)]
         public ProxyBinding BuildingsShortcut { get; set; }
         [SettingsUISection("KeyboardShortcuts", "Browser"), SettingsUIKeyboardBinding(BindingKeyboard.D, "BrowserProps", alt: true)]
@@ -88,6 +93,8 @@ namespace MW.EditorTools.Settings
             EnableHideUIShortcut=current.hideUIShortcut;
             HideUIShortcut=NativeShortcutCodec.Restore(hideUITemplate,current.hideUIKey,current.hideUIModifiers);
             EnableBrowserShortcuts=current.browserShortcuts;
+            EnableFindShortcut=current.findShortcut;
+            FindShortcut=NativeShortcutCodec.Restore(findTemplate,current.findKey,current.findModifiers);
             StickyBrowser=current.stickyBrowser;
             BuildingsShortcut=NativeShortcutCodec.Restore(browserTemplates[0],current.BrowserKey(0),current.BrowserModifiers(0));
             PropsShortcut=NativeShortcutCodec.Restore(browserTemplates[1],current.BrowserKey(1),current.BrowserModifiers(1));
@@ -118,6 +125,8 @@ namespace MW.EditorTools.Settings
             current.hideUIShortcut=EnableHideUIShortcut;
             if(NativeShortcutCodec.TryRead(HideUIShortcut,out key,out mask,true)){current.hideUIKey=key;current.hideUIModifiers=mask;}
             current.browserShortcuts=EnableBrowserShortcuts;
+            current.findShortcut=EnableFindShortcut;
+            if(NativeShortcutCodec.TryRead(FindShortcut,out key,out mask,true)){current.findKey=key;current.findModifiers=mask;}
             current.stickyBrowser=StickyBrowser;
             var browserBindings=new[]{BuildingsShortcut,PropsShortcut,FoliageShortcut,AreasShortcut,EffectsShortcut,SurfacesShortcut,LightsShortcut};
             for(int i=0;i<browserBindings.Length;i++) if(NativeShortcutCodec.TryRead(browserBindings[i],out key,out mask)) current.SetBrowserShortcut(i,key,mask);
@@ -134,6 +143,8 @@ namespace MW.EditorTools.Settings
         }
         public override void SetDefaults()
         { EnableBrowserShortcuts=false;StickyBrowser=false;EnableHideUIShortcut=true;
+            EnableFindShortcut=true;
+            if(browserTemplates!=null)FindShortcut=NativeShortcutCodec.Restore(findTemplate,"S",3);
             if(current!=null)HideUIShortcut=NativeShortcutCodec.Restore(hideUITemplate,"BACKQUOTE",0);
             if(browserTemplates!=null) {BuildingsShortcut=NativeShortcutCodec.Restore(browserTemplates[0],"B",4);PropsShortcut=NativeShortcutCodec.Restore(browserTemplates[1],"D",4);FoliageShortcut=NativeShortcutCodec.Restore(browserTemplates[2],"F",4);AreasShortcut=NativeShortcutCodec.Restore(browserTemplates[3],"A",4);EffectsShortcut=NativeShortcutCodec.Restore(browserTemplates[4],"E",4);SurfacesShortcut=NativeShortcutCodec.Restore(browserTemplates[5],"S",4);LightsShortcut=NativeShortcutCodec.Restore(browserTemplates[6],"L",4);}
             EnableShortcuts = true; ConfirmDeletion=true;EnableRecovery=true;InspectorControls=true;HistoryLimit = "20";
@@ -190,6 +201,11 @@ namespace MW.EditorTools.Settings
             entries[options.GetOptionDescLocaleID(nameof(options.StickyBrowser))]="Remember the selected category and expanded sections when you close and reopen the Asset Browser during this editor session.";
             entries[options.GetOptionLabelLocaleID(nameof(options.EnableBrowserShortcuts))]="Enable browser shortcuts";
             entries[options.GetOptionDescLocaleID(nameof(options.EnableBrowserShortcuts))]="Open browser categories using the shortcuts below.";
+            entries[options.GetOptionLabelLocaleID(nameof(options.EnableFindShortcut))]="Enable Search Browser shortcut";
+            entries[options.GetOptionDescLocaleID(nameof(options.EnableFindShortcut))]="Open the Asset Browser, select All and focus its search field.";
+            entries[options.GetOptionLabelLocaleID(nameof(options.FindShortcut))]="Search Browser";
+            entries[options.GetOptionDescLocaleID(nameof(options.FindShortcut))]="Choose a shortcut to search the Asset Browser. The default is Ctrl+Shift+S.";
+            entries[options.GetBindingKeyLocaleID("BrowserFind")]="Search Browser";
             entries[options.GetOptionLabelLocaleID(nameof(options.BrowserGuidance))]=options.BrowserGuidance;
             entries[options.GetOptionDescLocaleID(nameof(options.BrowserGuidance))]=options.BrowserGuidance;
             entries[options.GetOptionLabelLocaleID(nameof(options.ApplyBrowserChanges))]="Apply changes";

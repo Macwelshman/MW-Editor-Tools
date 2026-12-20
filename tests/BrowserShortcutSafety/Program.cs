@@ -20,6 +20,16 @@ propsMenu.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){path="
 propsMenu.SetItemSelected(0,true);Check(BrowserCategoryShortcuts.IsSelectedCategory(propsWorld,"Props"),"native Props root is in scope");
 propsMenu.SetItemSelected(1,true);Check(BrowserCategoryShortcuts.IsSelectedCategory(propsWorld,"Props"),"native Props descendant is in scope");
 propsMenu.SetItemSelected(2,true);Check(!BrowserCategoryShortcuts.IsSelectedCategory(propsWorld,"Props"),"Props leaf beneath a different root is outside scope");
+var (find,findWorld,findMenu,_,_)=Setup();
+findMenu.items=new[]{new HierarchyItem<EditorAssetCategory>{m_Data=new(){path="Buildings/All"}},new HierarchyItem<EditorAssetCategory>{m_Data=new(){path="All"}}};
+find.Request("All",10,find:true);
+find.Update(findWorld,11,true);
+Check(find.FindPending && find.FindRevision==0,"Find waits for the native browser to initialize");
+find.Update(findWorld,13,true);
+Check(!find.FindPending && findMenu.Selected==1 && find.FindRevision==1,"Find selects the exact All root before requesting search focus");
+find.Request("All",20,find:true);
+find.Update(findWorld,21,false);
+Check(!find.FindPending && find.FindRevision==1,"cancelled Find does not focus search");
 Console.WriteLine("Browser shortcuts: "+checks+" assertions passed; native runtime acceptance pending.");}}
 namespace Unity.Entities {public class World{Dictionary<Type,object> systems=new();public void Add<T>(T x)=>systems[typeof(T)]=x;public T GetExistingSystemManaged<T>()where T:class=>systems.TryGetValue(typeof(T),out var x)?(T)x:null;}}
 namespace Game.UI.Editor {

@@ -1,7 +1,8 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {bindValue, trigger, useValue} from "cs2/api";
 import {ModRegistrar, getModule} from "cs2/modding";
-import {Button, Dropdown, DropdownItem, DropdownToggle, Tooltip} from "cs2/ui";
+import {Button, Tooltip} from "cs2/ui";
+import {AssetIsolationContent} from "./asset-isolation";
 import {NativePanel} from "./native-panel";
 import {registerWorkspaceSaveAll} from "./multi-save";
 import {ColourVariationsContent} from "./colours/window";
@@ -14,17 +15,19 @@ import {registerEndToEnd} from "./end-to-end";
 import launcherIcon from "./assets/mw-editor-tools.png";
 import {launcherLeft} from "./launcher-position";
 import "./style.scss";
+import {PackageContent} from "./package";
 import {TabErrorBoundary} from "./tab-error-boundary";
 import {editorToolsState} from "./editor-tools-state";
+import {registerBrowserFind, useBrowserFind} from "./browser-find";
 type Options = {confirmation:boolean; windowX:number; windowY:number};
-type State = {overview?:OverviewState;probability?:ProbabilityState;targeting?:Targeting;available:boolean;visible:boolean;asset:string;positionRevision:number;settings:Options;protectedComponents:boolean};
+type State = {overview?:OverviewState;probability?:ProbabilityState;targeting?:Targeting;available:boolean;visible:boolean;asset:string;positionRevision:number;browserFindRevision?:number;settings:Options;protectedComponents:boolean};
 const binding = editorToolsState;
 const width = bindValue<number>("editorHierarchy","width",500);
 const command = (value:string) => trigger("mwEditorTools","command",value);
-const tabs = ["Replace","Components","Colors","Tools"];
-type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;replaceFoliage:number;replaceProps:number;preserveAge:number;values?:number[];copied?:number|null;writable:boolean;canRestore:boolean};
+const tabs = ["Replace","Components","Colors","Tools","Package"];
+type ProbabilityState = {asset?:string;status?:string;revision:number;foliage:number;props:number;replaceFoliage:number;replaceProps:number;preserveAge:number;clearPreserveAge:number;selectedName?:string;selectedMatches:number;copied?:number|null;selectedId?:number|null;selectedProbability?:number|null;writable:boolean;canRestore:boolean};
 
-type ToolSection = "probability"|"overview";
+type ToolSection = "probability"|"overview"|"isolation";
 type OverviewState = {
     name:string; type:string; thumbnail?:string; locale?:string; readOnly:boolean; plotWidth:number; plotDepth:number;
     zoneType?:string; level?:number; constructionCost?:number; xpReward?:number; group?:string; service?:string; leisureType?:string;
@@ -121,27 +124,48 @@ function OverviewContent({state,onColours}: {state?:OverviewState;onColours:()=>
 
 function ProbabilityContent({state}: {state?:ProbabilityState}) {
     const [types,setTypes] = useState(1);
-    const [chosen,setChosen] = useState<number>();
+    const [percentage,setPercentage] = useState("");
     useEffect(() => {
         command("probabilityOpen");
         return () => command("probabilityClose");
     }, []);
+    useEffect(() => {
+        setPercentage(state?.selectedProbability?.toString() ?? "");
+    }, [state?.asset,state?.selectedName,state?.selectedProbability]);
+
     const theme = getModule("game-ui/editor/themes/editor-button.module.scss","classes");
     const classes = getModule("game-ui/editor/widgets/button/button.module.scss","classes");
+    const validPercentage = /^\d{1,3}$/.test(percentage) && Number(percentage)<=100;
+    const selectedId = state?.selectedId;
+    const copied = state?.copied;
+    const canPaste = state?.writable && selectedId!=null && copied!=null;
     const count = !state ? 0 : ((types&1) ? state.foliage : 0) + ((types&2) ? state.props : 0);
-    const values = state?.values ?? [];
-    const value = chosen !== undefined && values.includes(chosen) ? chosen : values[0];
     const replaceCount = !state ? 0 : ((types&1) ? state.replaceFoliage : 0) + ((types&2) ? state.replaceProps : 0);
-    return <div className="mw-task-card mw-probability-card">
+
+    return <div className="mw-probability">
+        <section className="mw-task-card">
+            <h3>Selected Element Probability</h3>
+            <div className="mw-probability-selected">{state?.selectedName ?? "Select a bound prop or foliage placement."}</div>
             <div className="mw-tools-actions mw-probability-copy-row">
-                {values.length>0&&<Dropdown theme={{dropdownPopup:"mw-targeting-popup",dropdownMenu:"mw-targeting-menu",scrollable:"mw-targeting-menu-scroll",dropdownItem:"mw-targeting-item"}}
-                    content={values.map(option=><DropdownItem key={option} value={option} selected={option===value} onChange={setChosen}>{`${option}%`}</DropdownItem>)}>
-                    <DropdownToggle className="mw-targeting-dropdown" aria-label="Probability to copy">{`${value}%`}</DropdownToggle>
-                </Dropdown>}
-                <Button className={classes.button} theme={theme} disabled={value===undefined}
-                    onSelect={()=>command(`probabilityCopy|${state!.revision}|${value}`)}>Copy</Button>
-                {state?.copied!=null&&<span className="mw-task-caption mw-probability-copied">{`Copied: ${state.copied}%`}</span>}
+                <label className="mw-probability-input">
+                    <input aria-label="Probability percentage" inputMode="numeric" value={percentage} maxLength={3}
+                        onChange={event=>setPercentage(event.currentTarget.value)} />%
+                </label>
+                <Button className={classes.button} theme={theme} disabled={!state || !validPercentage}
+                    onSelect={()=>command(`probabilityCopy|${state!.revision}|${Number(percentage)}`)}>Copy Probability</Button>
+                {copied!=null && <span className="mw-task-caption">{`Copied: ${copied}%`}</span>}
             </div>
+            <div className="mw-tools-actions">
+                <Button className={classes.button} theme={theme} disabled={!canPaste || state?.selectedProbability===copied}
+                    onSelect={()=>command(`probabilityPaste|${state!.revision}|${selectedId}|1`)}>Paste Probability</Button>
+                <Button className={classes.button} theme={theme} disabled={!canPaste || !state?.selectedMatches}
+                    onSelect={()=>command(`probabilityApplyToPrefab|${state!.revision}|${selectedId}|${state!.selectedMatches}`)}>
+                    Paste All of Type{state?.selectedMatches ? ` (${state.selectedMatches})` : ""}
+                </Button>
+            </div>
+        </section>
+        <section className="mw-task-card">
+            <h3>Set All</h3>
             <div className="mw-probability-types" role="group" aria-label="Object types">
                 {[[1,"Foliage"],[2,"Props"]].map(([value,label])=>{
                     const flag=Number(value), checked=(types&flag)!==0;
@@ -152,20 +176,31 @@ function ProbabilityContent({state}: {state?:ProbabilityState}) {
                 })}
             </div>
             <div className="mw-tools-actions">
-                <Button className={classes.button} theme={theme} data-primary={true}
-                    disabled={!state?.writable||count===0} onSelect={()=>command(`probabilityApply|${state!.revision}|${types}|${count}`)}>Set to 100%</Button>
-                <Button className={classes.button} theme={theme} disabled={!state?.writable||!state.preserveAge}
-                    onSelect={()=>command(`probabilityPreserveAge|${state!.revision}|${state!.preserveAge}`)}>Preserve Age on All Foliage</Button>
-                <Button className={classes.button} theme={theme} disabled={!state?.writable||replaceCount===0}
-                    onSelect={()=>command(`probabilityReplaceAll|${state!.revision}|${types}|${replaceCount}`)}>Replace all{replaceCount>0?` (${replaceCount})`:""}</Button>
-                <Button className={classes.button} theme={theme} disabled={!state?.canRestore}
-                    onSelect={()=>command(`probabilityRestore|${state!.revision}`)}>Restore previous values</Button>
+                <Button className={classes.button} theme={theme} disabled={!state?.writable || count===0}
+                    onSelect={()=>command(`probabilityApply|${state!.revision}|${types}|${count}`)}>Set to 100% {count>0 ? `(${count})` : ""}</Button>
+                <Button className={classes.button} theme={theme} disabled={!state?.writable || replaceCount===0}
+                    onSelect={()=>command(`probabilityReplaceAll|${state!.revision}|${types}|${replaceCount}`)}>
+                    {copied==null ? "Set to Copied Probability" : `Set to ${copied}% (Copied) ${replaceCount>0 ? `(${replaceCount})` : ""}`}
+                </Button>
             </div>
-            {state?.writable && <div className="mw-task-caption mw-probability-count">{`${count} bound ${count===1?"placement":"placements"} will change`}</div>}
-            {(state?.status || (state?.asset && !state.writable)) && <div className="mw-task-caption" role="status">
+        </section>
+        <section className="mw-task-card">
+            <h3>Preserve Age</h3>
+            <div className="mw-tools-actions">
+                <Button className={classes.button} theme={theme} disabled={!state?.writable || !state.preserveAge}
+                    onSelect={()=>command(`probabilityPreserveAge|${state!.revision}|${state!.preserveAge}`)}>Turn On for All Foliage</Button>
+                <Button className={classes.button} theme={theme} disabled={!state?.writable || !state.clearPreserveAge}
+                    onSelect={()=>command(`probabilityClearPreserveAge|${state!.revision}|${state!.clearPreserveAge}`)}>Turn Off for All Foliage</Button>
+            </div>
+        </section>
+        <div className="mw-tools-actions mw-probability-copy-row">
+            <Button className={classes.button} theme={theme} disabled={!state?.canRestore}
+                onSelect={()=>command(`probabilityRestore|${state!.revision}`)}>Restore Previous Values</Button>
+            {(state?.status || (state?.asset && !state.writable)) && <span className="mw-task-caption" role="status">
                 {state.status || "No editable bound placements or editor is busy."}
-            </div>}
-        </div>;
+            </span>}
+        </div>
+    </div>;
 }
 
 function Launcher() {
@@ -226,6 +261,7 @@ function Tools() {
 
 
     const state = JSON.parse(raw) as State;
+    useBrowserFind(state.browserFindRevision ?? 0,state.available);
     useEffect(() => {
         const report = () => {
             const active = document.activeElement as HTMLElement|null;
@@ -263,7 +299,7 @@ function Tools() {
     const theme = getModule("game-ui/editor/themes/editor-button.module.scss","classes");
     const buttonClasses = getModule("game-ui/editor/widgets/button/button.module.scss","classes");
     return <>
-        {state.visible && <NativePanel key={state.positionRevision} className="mw-tools-panel"
+        {state.visible && <NativePanel key={state.positionRevision} className={tab==="Package" ? "mw-tools-panel mw-tools-panel-package" : "mw-tools-panel"}
             onTitleClose={()=>command("close")}
             initialPosition={{x:state.settings.windowX,y:state.settings.windowY}}
             onPositionChange={position=>trigger("mwEditorTools","windowPosition",JSON.stringify({...position,revision:state.positionRevision}))}
@@ -275,16 +311,18 @@ function Tools() {
                 {tab===tabs[0] && <PropReplacerContent/>}
                 {tab===tabs[1] && <ComponentsContent activeTask={componentTask} onTaskChange={setComponentTask} fieldsOpen={componentFields} onFieldsOpenChange={setComponentFields}/>}
                 {tab===tabs[2] && <ColourVariationsContent asset={state.asset} channels={colourChannels} onChannelToggle={index=>setColourChannels(previous=>previous.map((open,channel)=>channel===index?!open:open))}/>}
+                {tab==="Package" && <PackageContent/>}
                 {tab===tabs[3] && <section aria-label="Tools">
                     <div className="mw-tools-context">{state.overview?.name || (state.asset && state.asset!=="No asset selected" ? state.asset : "Select an asset in Object Info.")}</div>
                     <nav className="mw-component-tasks" aria-label="Tool sections">
-                        {([["probability","Probability"],["overview","Asset overview"]] as const).map(([key,label])=>
+                        {([["probability","Probability"],["overview","Asset overview"],["isolation","Local assets"]] as const).map(([key,label])=>
                             <div className="mw-tools-button-wrap" key={key}>
                                 <Button className={buttonClasses.button} theme={theme} selected={toolSection===key}
                                     aria-current={toolSection===key||undefined} onSelect={()=>setToolSection(key)}>{label}</Button>
                             </div>)}
                     </nav>
                     {toolSection==="probability" ? <ProbabilityContent state={state.probability}/>
+                        : toolSection==="isolation" ? <AssetIsolationContent/>
                         : <OverviewContent state={state.overview} onColours={()=>setTab("Colors")}/>}
                 </section>}
                 </TabErrorBoundary>
@@ -293,7 +331,7 @@ function Tools() {
         </NativePanel>}
     </>;
 }
-const register:ModRegistrar = registry => {registerWorkspaceSaveAll(registry);registerComponentHeadings(registry);registerViewportRowHighlight(registry);registerReplaceToolMode(registry);registerEndToEnd(registry);registry.append("Editor",Launcher);registry.append("Editor",Tools);registry.append("Editor",ReplaceViewportHint);};
+const register:ModRegistrar = registry => {registerBrowserFind(registry);registerWorkspaceSaveAll(registry);registerComponentHeadings(registry);registerViewportRowHighlight(registry);registerReplaceToolMode(registry);registerEndToEnd(registry);registry.append("Editor",Launcher);registry.append("Editor",Tools);registry.append("Editor",ReplaceViewportHint);};
 export const hasCSS = true;
 export default register;
 

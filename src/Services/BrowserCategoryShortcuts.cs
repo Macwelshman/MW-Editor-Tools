@@ -13,8 +13,17 @@ namespace MW.EditorTools.Services
         private string category;
         private int requestedFrame, openedFrame=-1;
         private bool stopped;
-        internal void Cancel(){category=null;openedFrame=-1;}
-        internal void Request(string id,int frame){if(!stopped&&category==null){category=id=="Lights"?"Effects/Lights":id;requestedFrame=frame;openedFrame=-1;}}
+        internal bool FindPending { get; private set; }
+        internal int FindRevision { get; private set; }
+        internal void Cancel(){category=null;openedFrame=-1;FindPending=false;}
+        internal void Request(string id,int frame,bool find=false)
+        {
+            if(stopped || category!=null)return;
+            category=id=="Lights"?"Effects/Lights":id;
+            requestedFrame=frame;
+            openedFrame=-1;
+            FindPending=find;
+        }
         internal static bool IsAncestor(string path,string descendant) =>
             !string.IsNullOrEmpty(path) && descendant.StartsWith(path+"/",StringComparison.Ordinal);
         internal static bool IsSelectedCategory(World world, string root)
@@ -52,13 +61,16 @@ namespace MW.EditorTools.Services
                         string.Join(",",items.Where(item=>item.m_Data?.id==category).Select(item=>item.m_Data.path)));
                     Cancel();return;
                 }
-                var id=category;Cancel();
+                var id=category;
+                bool focusSearch=FindPending;
+                Cancel();
                 menu.SetItemSelected(matches[0],true);
                 for(int i=0;i<matches[0];i++)
                     if(IsAncestor(items[i].m_Data?.path,id))menu.SetItemExpanded(i,true);
                 menu.SetItemExpanded(matches[0],true);
                 EditorAssetCategory selected;
                 if(!menu.GetSelectedItem(out selected)||selected?.path!=id)throw new InvalidOperationException("Native browser did not retain category "+id);
+                if(focusSearch)FindRevision++;
                 Mod.Log.Info("MW Editor Tools: browser shortcut selected "+id+"; index="+matches[0]);
             } catch(Exception error){Cancel();stopped=true;Mod.Log.Warn("Browser shortcuts stopped for this session: "+error.Message);}
         }

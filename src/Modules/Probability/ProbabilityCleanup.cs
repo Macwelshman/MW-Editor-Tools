@@ -14,10 +14,11 @@ namespace MW.EditorTools.Modules.Probability
     {
         internal sealed class State
         {
-            public string asset, status;
-            public int revision, foliage, props, replaceFoliage, replaceProps, preserveAge;
-            public int[] values;
+            public string asset, status, selectedName;
+            public int revision, foliage, props, replaceFoliage, replaceProps, preserveAge, clearPreserveAge;
+            public int selectedMatches;
             public int? copied;
+            public int? selectedId, selectedProbability;
             public bool writable, canRestore;
         }
 
@@ -31,6 +32,9 @@ namespace MW.EditorTools.Modules.Probability
         private readonly World world;
         private readonly Dictionary<PrefabBase, Change[]> previous = new Dictionary<PrefabBase, Change[]>();
         private PrefabBase current;
+        private ObjectSubObjectInfo selected;
+        private ObjectPrefab selectedPrefab;
+        private int? selectedProbability;
         private int revision;
         private int? copied;
         private string status;
@@ -39,7 +43,7 @@ namespace MW.EditorTools.Modules.Probability
 
         internal ProbabilityCleanup(World world) { this.world = world; }
 
-        internal State Read(PrefabBase asset, bool ready)
+        internal State Read(PrefabBase asset, bool ready, InspectorPanelSystem inspector)
         {
             if (!ReferenceEquals(current, asset))
             {
@@ -48,15 +52,36 @@ namespace MW.EditorTools.Modules.Probability
                 status = null;
             }
             var rows = Source(asset);
+            var types = new Dictionary<ObjectPrefab, int>();
+            var placement = ready && rows != null
+                ? world.GetExistingSystemManaged<PropReplacer.PropReplacerSystem>()?.SelectedBoundObject(asset)
+                    ?? inspector?.selectedObject as ObjectSubObjectInfo
+                : null;
+            if (placement != null && (rows.Count(row => ReferenceEquals(row, placement)) != 1 || Kind(placement, types) == 0))
+                placement = null;
+            if (!ReferenceEquals(selected, placement) || !ReferenceEquals(selectedPrefab, placement?.m_Object) ||
+                selectedProbability != placement?.m_Probability)
+            {
+                selected = placement;
+                selectedPrefab = placement?.m_Object;
+                selectedProbability = placement?.m_Probability;
+                revision++;
+            }
             var state = new State { asset = asset?.name, writable = ready && rows != null && !asset.isReadOnly, revision = revision, status = status, copied = copied };
             if (rows == null) return state;
-            var types = new Dictionary<ObjectPrefab, int>();
+            state.selectedId = selectedPrefab?.GetInstanceID();
+            state.selectedName = selectedPrefab?.name;
+            state.selectedProbability = selectedProbability;
             var supported = rows.Where(row => row != null && Kind(row, types) != 0).ToArray();
             state.preserveAge = supported.Count(row => !row.m_PreserveAge && Kind(row, types) == 1);
-            state.values = supported.Select(row => row.m_Probability).Where(value => value >= 0 && value <= 100).Distinct().OrderBy(value => value).ToArray();
+            state.clearPreserveAge = supported.Count(row => row.m_PreserveAge && Kind(row, types) == 1);
             Count(supported, types, 100, out state.foliage, out state.props);
             if (copied.HasValue)
+            {
                 Count(supported, types, copied.Value, out state.replaceFoliage, out state.replaceProps);
+                if (selectedPrefab != null)
+                    state.selectedMatches = supported.Count(row => ReferenceEquals(row.m_Object, selectedPrefab) && row.m_Probability != copied.Value);
+            }
             state.canRestore = state.writable && previous.TryGetValue(asset, out var changes) && CanRestore(rows, changes);
             return state;
         }
@@ -66,14 +91,14 @@ namespace MW.EditorTools.Modules.Probability
             try
             {
                 var parts = command.Split('|');
-                var state = Read(asset, ready);
+                var state = Read(asset, ready, inspector);
                 if (parts.Length < 2 || !int.TryParse(parts[1], out var requestedRevision) || requestedRevision != revision)
                     throw new InvalidOperationException("Select an editable asset and try again.");
 
                 if (parts[0] == "probabilityCopy" && parts.Length == 3)
                 {
-                    if (!int.TryParse(parts[2], out var value) || state.values?.Contains(value) != true)
-                        throw new InvalidOperationException("Choose a probability from the selected asset.");
+                    if (!int.TryParse(parts[2], out var value) || value < 0 || value > 100)
+                        throw new InvalidOperationException("Enter a whole-number probability from 0 to 100.");
                     copied = value;
                     revision++;
                     status = $"Copied {value}%.";
@@ -82,10 +107,11 @@ namespace MW.EditorTools.Modules.Probability
                 if (!state.writable)
                     throw new InvalidOperationException("Select an editable asset and try again.");
                 var rows = Source(asset, editableOnly: true);
-                if (parts[0] == "probabilityPreserveAge" && parts.Length == 3)
+                if ((parts[0] == "probabilityPreserveAge" || parts[0] == "probabilityClearPreserveAge") && parts.Length == 3)
                 {
+                    bool preserveAge = parts[0] == "probabilityPreserveAge";
                     var foliageTypes = new Dictionary<ObjectPrefab, int>();
-                    var pendingFoliage = rows.Where(row => row != null && !row.m_PreserveAge &&
+                    var pendingFoliage = rows.Where(row => row != null && row.m_PreserveAge != preserveAge &&
                         Kind(row, foliageTypes) == 1).ToArray();
                     if (!int.TryParse(parts[2], out var expectedFoliage) || pendingFoliage.Length != expectedFoliage)
                         throw new InvalidOperationException("The eligible foliage count changed. Review it and try again.");
@@ -95,13 +121,13 @@ namespace MW.EditorTools.Modules.Probability
 
                     UpdateAsset(asset, inspector, () =>
                     {
-                        foreach (var row in pendingFoliage) row.m_PreserveAge = true;
+                        foreach (var row in pendingFoliage) row.m_PreserveAge = preserveAge;
                     }, () =>
                     {
-                        foreach (var row in pendingFoliage) row.m_PreserveAge = false;
+                        foreach (var row in pendingFoliage) row.m_PreserveAge = !preserveAge;
                     });
                     revision++;
-                    status = $"Enabled Preserve Age on {pendingFoliage.Length} foliage placements.";
+                    status = $"{(preserveAge ? "Enabled" : "Disabled")} Preserve Age on {pendingFoliage.Length} foliage placements.";
                     return;
                 }
 
@@ -117,15 +143,23 @@ namespace MW.EditorTools.Modules.Probability
                     return;
                 }
 
-                var applyingCopy = parts[0] == "probabilityReplaceAll";
+                bool matchingPrefab = parts[0] == "probabilityApplyToPrefab";
+                bool singlePlacement = parts[0] == "probabilityPaste";
+                bool usesSelection = matchingPrefab || singlePlacement;
+                bool applyingCopy = usesSelection || parts[0] == "probabilityReplaceAll";
                 if ((applyingCopy ? !copied.HasValue : parts[0] != "probabilityApply") || parts.Length != 4 ||
-                    !int.TryParse(parts[2], out var mask) || mask < 1 || mask > 3 ||
+                    !int.TryParse(parts[2], out var target) || (!usesSelection && (target < 1 || target > 3)) ||
                     !int.TryParse(parts[3], out var expected))
                     throw new InvalidOperationException("Choose an object type and try again.");
+                if (usesSelection && state.selectedId != target)
+                    throw new InvalidOperationException("The selected placement changed. Select it again.");
 
                 int applied = applyingCopy ? copied.Value : 100;
                 var types = new Dictionary<ObjectPrefab, int>();
-                var pending = rows.Where(row => row != null && row.m_Probability != applied && (Kind(row, types) & mask) != 0)
+                var pending = rows.Where(row => row != null && row.m_Probability != applied &&
+                    (singlePlacement ? ReferenceEquals(row, selected) :
+                        matchingPrefab ? ReferenceEquals(row.m_Object, selectedPrefab) && Kind(row, types) != 0 :
+                        (Kind(row, types) & target) != 0))
                     .Select(row => new Change { Row = row, Prefab = row.m_Object, Previous = row.m_Probability, Applied = applied }).ToArray();
                 if (pending.Length != expected)
                     throw new InvalidOperationException("The matching count changed. Review it and try again.");

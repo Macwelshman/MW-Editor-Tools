@@ -96,8 +96,8 @@ namespace MW.EditorTools.Modules.LinePlacement
                 width >= 0 && max - min >= .01f && max - min > width;
         }
 
-        // Native straight placement includes both endpoints and spaces the pivots evenly.
-        // Give it the first and last whole-piece pivots, keeping the raycast list intact.
+        // Use native single-object placement for one piece and the line endpoints for a run.
+        // Keep the original raycast list intact.
         private static bool PlanDefinitions(ObjectToolBaseSystem __instance, Entity objectPrefab,
             Entity transformPrefab, Entity brushPrefab, Entity original, bool editorMode,
             ref NativeList<ControlPoint> controlPoints, ref float distance, ref Snap snap,
@@ -128,14 +128,19 @@ namespace MW.EditorTools.Modules.LinePlacement
             var rotation = quaternion.RotateY(xAxis
                 ? math.atan2(-direction.z, direction.x)
                 : math.atan2(direction.x, direction.z));
-            last.m_Position = first.m_Position + direction * (float)run.Last;
-            first.m_Position += direction * (float)run.First;
-            first.m_Rotation = last.m_Rotation = rotation;
-            __state = new NativeList<ControlPoint>(2, Allocator.TempJob);
+            __state = new NativeList<ControlPoint>(run.NativePointCount, Allocator.TempJob);
+            var startPosition = first.m_Position;
+            first.m_Position = startPosition + direction * (float)run.First;
+            first.m_Rotation = rotation;
             __state.Add(first);
-            __state.Add(last);
+            if (run.NativePointCount == 2)
+            {
+                last.m_Position = startPosition + direction * (float)run.Last;
+                last.m_Rotation = rotation;
+                __state.Add(last);
+            }
             controlPoints = __state;
-            distance = max - min;
+            distance = run.NativeDistance;
             snap |= Snap.Upright;
             return true;
         }

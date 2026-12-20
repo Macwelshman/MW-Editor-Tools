@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><Compile Include="../../src/Modules/PackageAppend/PackageValidation.cs" Link="PackageValidation.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../../src/Modules/PackageAppend/PackageUpdate.cs" Link="PackageUpdate.cs"/><Reference Include="Newtonsoft.Json"><HintPath>$(MSBuildToolsPath)/Newtonsoft.Json.dll</HintPath></Reference></ItemGroup>
+  <ItemGroup><Reference Include="ICSharpCode.SharpZipLib"><HintPath>C:/Program Files (x86)/Steam/steamapps/common/Cities Skylines II/Cities2_Data/Managed/ICSharpCode.SharpZipLib.dll</HintPath></Reference></ItemGroup>
+  <ItemGroup><Compile Include="../../src/Modules/PackageAppend/PackageRules.cs" Link="PackageRules.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../../src/Modules/PackageAppend/PackageCatalog.cs" Link="PackageCatalog.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../../src/Modules/PackageAppend/TextureUsage.cs" Link="TextureUsage.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../../src/Modules/PackageAppend/MaterialBatch.cs" Link="MaterialBatch.cs"/></ItemGroup>
+</Project>

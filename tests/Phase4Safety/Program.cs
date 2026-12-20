@@ -10,6 +10,29 @@ internal static class Program {
     private static int Shortcut(bool enabled=true,bool available=true,bool typing=false,bool dialog=false,bool repeat=false,bool ctrl=true,bool shift=false,bool alt=false,bool meta=false,bool undo=true,bool redo=true) =>
         ShortcutPolicy.Resolve(enabled,available,typing,dialog,repeat,ctrl,shift,alt,meta,undo,redo);
     public static void Main() {
+        var find = new EditorToolsSettings { findShortcut = false, findKey = "J", findModifiers = 4 };
+        find.MigrateModifiers("{}");
+        Check(find.findShortcut && find.findKey == "S" && find.findModifiers == 3, "existing settings receive Ctrl+Shift+S");
+        find.findKey = "F";
+        find.MigrateModifiers("{\"findShortcut\":true,\"findKey\":\"F\",\"findModifiers\":3}");
+        Check(find.findKey == "S", "the previous Find default migrates");
+        find.findKey = "F";
+        find.MigrateModifiers(find.ToJson());
+        Check(find.findKey == "F", "a newly saved Ctrl+Shift+F binding is retained");
+        find.findShortcut = false;
+        find.findKey = "J";
+        find.findModifiers = 4;
+        find.MigrateModifiers("{\"findShortcut\":false,\"findKey\":\"J\",\"findModifiers\":4}");
+        using (var savedFind = System.Text.Json.JsonDocument.Parse(find.ToJson()))
+            Check(!savedFind.RootElement.GetProperty("findShortcut").GetBoolean() &&
+                savedFind.RootElement.GetProperty("findKey").GetString() == "J" &&
+                savedFind.RootElement.GetProperty("findModifiers").GetInt32() == 4, "custom Find binding and disabled state persist");
+        find.findShortcut = true;
+        find.browserShortcuts = true;
+        find.SetBrowserShortcut(0, "J", 4);
+        Check(find.BrowserConflict("J", 4, 0) && find.BrowserConflict("J", 4, isFind: true), "Find and a matching category shortcut both yield");
+        find.browserShortcuts = false;
+        Check(!find.BrowserConflict("J", 4, isFind: true) && find.BrowserConflict("V", 3, isFind: true), "Find works without category shortcuts and protects the clipboard binding");
         var namedHide=new EditorToolsSettings {hideUIKey="Home",hideUIModifiers=0};namedHide.Normalize();
         Check(namedHide.hideUIKey=="HOME"&&namedHide.hideUIModifiers==0,"standalone named key survives normalization");
         using(var namedJson=System.Text.Json.JsonDocument.Parse(namedHide.ToJson()))Check(namedJson.RootElement.GetProperty("hideUIKey").GetString()=="HOME"&&namedJson.RootElement.GetProperty("hideUIModifiers").GetInt32()==0,"standalone key persists");

@@ -20,6 +20,8 @@ namespace MW.EditorTools.UI
         private ListRecovery recovery;
         private ComponentConfirmation confirmation;
         private ValueBinding<string> binding;
+        private ValueBinding<string> packageBinding;
+        private MW.EditorTools.Modules.PackageAppend.PackageWorkspace packageWorkspace;
         private ValueBinding<int> endToEndBinding;
         internal MW.EditorTools.Modules.LinePlacement.EndToEndPlacement EndToEnd { get; set; }
         internal void GetGroundPlacementLookups(out ComponentLookup<Game.Prefabs.PlaceableObjectData> placeables,
@@ -42,7 +44,7 @@ namespace MW.EditorTools.UI
             public bool available, visible, canUndo, canRedo, protectedComponents, installedRecovery, canArmBulldozerTest, canArmMainTest, nestedHistoryEnabled, mainHistoryEnabled;
             public string asset, status, bulldozerDiagnostic, undoTarget, redoTarget;
             public int undo, redo;
-            public int positionRevision;
+            public int positionRevision, browserFindRevision;
             public string[] recent;
             [Newtonsoft.Json.JsonProperty] internal ProbabilityCleanup.State probability;
             [Newtonsoft.Json.JsonProperty] internal AssetOverview.State overview;
@@ -54,6 +56,28 @@ namespace MW.EditorTools.UI
         protected override void OnCreate() {
             base.OnCreate();
             AddBinding(binding = new ValueBinding<string>("mwEditorTools", "state", "{}"));
+            packageWorkspace = new MW.EditorTools.Modules.PackageAppend.PackageWorkspace();
+            var isolation = new ValueBinding<string>("mwEditorTools", "assetIsolation", "{}");
+            AddBinding(isolation);
+            AddBinding(new TriggerBinding<string>("mwEditorTools", "switchAssets", command =>
+            {
+                if (visible && context?.EditorAvailable == true && !context.DialogBusy)
+                    isolation.Update(AssetIsolation.Handle(command));
+            }));
+            var folders = new ValueBinding<string>("mwEditorTools", "packageFolders", "{}");
+            AddBinding(folders);
+            AddBinding(new TriggerBinding<string>("mwEditorTools", "packageBrowse", value =>
+            {
+                if (visible && context?.EditorAvailable == true && !context.DialogBusy)
+                    folders.Update(MW.EditorTools.Modules.PackageAppend.PackageWorkspace.Browse(value));
+            }));
+            AddBinding(packageBinding = new ValueBinding<string>("mwEditorTools", "package", "{}"));
+            AddBinding(new TriggerBinding<string>("mwEditorTools", "packageCommand", request =>
+            {
+                if (visible && context?.EditorAvailable == true && (!context.DialogBusy || request?.StartsWith("stop:", System.StringComparison.Ordinal) == true) &&
+                    typeof(Game.UI.Editor.PrefabToolPanelSystem).Module.ModuleVersionId == VerifiedGameBuild.Beta170Game)
+                    _ = packageWorkspace.Handle(request, value => packageBinding.Update(value));
+            }));
             AddBinding(endToEndBinding = new ValueBinding<int>("mwEditorTools", "endToEnd", 0));
             AddBinding(new TriggerBinding("mwEditorTools", "toggleEndToEnd", () =>
             {
@@ -91,7 +115,10 @@ namespace MW.EditorTools.UI
                 case "probabilityClose": probabilityVisible = false; break;
                 case string request when request.StartsWith("probabilityApply|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityPreserveAge|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityClearPreserveAge|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityApplyToPrefab|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityCopy|", StringComparison.Ordinal) ||
+                    request.StartsWith("probabilityPaste|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityReplaceAll|", StringComparison.Ordinal) ||
                     request.StartsWith("probabilityRestore|", StringComparison.Ordinal):
                     if (visible && probabilityVisible)
@@ -142,7 +169,9 @@ namespace MW.EditorTools.UI
             base.OnUpdate();
             if(options == null) return;
             endToEndBinding.Update(context.EditorAvailable && !context.DialogBusy ? EndToEnd?.UiState() ?? 0 : 0);
-            browserShortcuts.Update(World,UnityEngine.Time.frameCount,BrowserDispatchAllowed());
+            bool browserAllowed=BrowserDispatchAllowed();
+            browserShortcuts.Update(World,UnityEngine.Time.frameCount,browserAllowed &&
+                (browserShortcuts.FindPending ? options.findShortcut : options.browserShortcuts));
             var keyboard = Keyboard.current;
             if(keyboard != null) {
                 var undo = keyboard[(Key)Enum.Parse(typeof(Key), options.undoKey)];
@@ -170,7 +199,11 @@ namespace MW.EditorTools.UI
                     if(action<0||!ready||options.BrowserConflict(options.undoKey,modifiers))Mod.Log.Info("Undo shortcut blocked: ready="+ready+" typing="+typing+" heartbeatFresh="+(UnityEngine.Time.realtimeSinceStartup-heartbeat<=.75f)+" applicationFocused="+Application.isFocused+" dialog="+context.DialogBusy+" shortcuts="+options.shortcuts+" browserConflict="+options.BrowserConflict(options.undoKey,modifiers));
                 }
                 if(action>=0 && !options.BrowserConflict(action==0?options.undoKey:options.redoKey,modifiers)) recovery?.RequestShortcut(action,ShortcutDispatchAllowed);
-                if(BrowserDispatchAllowed()) for(int i=0;i<EditorToolsSettings.BrowserCategories.Length;i++) {
+                if(browserAllowed && options.findShortcut && modifiers==options.findModifiers &&
+                    keyboard[(Key)Enum.Parse(typeof(Key),options.findKey,true)].wasPressedThisFrame &&
+                    !options.BrowserConflict(options.findKey,modifiers,isFind:true))
+                    browserShortcuts.Request("All",UnityEngine.Time.frameCount,find:true);
+                if(browserAllowed && options.browserShortcuts) for(int i=0;i<EditorToolsSettings.BrowserCategories.Length;i++) {
                     var key=options.BrowserKey(i);
                     if(modifiers==options.BrowserModifiers(i)&&keyboard[(Key)Enum.Parse(typeof(Key),key)].wasPressedThisFrame && !options.BrowserConflict(key,modifiers,i))
                         browserShortcuts.Request(EditorToolsSettings.BrowserCategories[i],UnityEngine.Time.frameCount);
@@ -184,7 +217,7 @@ namespace MW.EditorTools.UI
             UnityEngine.Time.realtimeSinceStartup-heartbeat<=.75f&&Application.isFocused&&recovery?.OperationBusy!=true&&
             World.GetExistingSystemManaged<MW.EditorTools.Modules.MultiSave.MultiSaveSystem>()?.IsBusy!=true;
         internal bool ClipboardShortcutAllowed=>ComponentCommandAllowed&&!typing;
-        private bool BrowserDispatchAllowed()=>options?.browserShortcuts==true && context?.EditorAvailable==true && !context.DialogBusy && !typing &&
+        private bool BrowserDispatchAllowed()=>context?.EditorAvailable==true && !context.DialogBusy && !typing &&
             UnityEngine.Time.realtimeSinceStartup-heartbeat<=.75f && Application.isFocused && recovery?.OperationBusy!=true &&
             World.GetExistingSystemManaged<MW.EditorTools.Modules.MultiSave.MultiSaveSystem>()?.IsBusy!=true;
         private bool ProbabilityReady => context.Available && !context.DialogBusy &&
@@ -205,8 +238,9 @@ namespace MW.EditorTools.UI
                 canUndo = context.EditorAvailable && recovery != null && recovery.CanUndo, canRedo = context.EditorAvailable && recovery != null && recovery.CanRedo,
                 protectedComponents = confirmation != null && confirmation.ProtectionInstalled, installedRecovery = recovery != null && recovery.RecoveryInstalled,
                 recent = recovery != null ? recovery.Recent : new string[0], positionRevision = positionRevision,
+                browserFindRevision=browserShortcuts.FindRevision,
                 overview=visible && overviewVisible && available ? overview.Read(context.Asset, context.Inspector) : null,
-                probability=visible && probabilityVisible && available ? probability.Read(context.Asset, ProbabilityReady) : null,
+                probability=visible && probabilityVisible && available ? probability.Read(context.Asset, ProbabilityReady, context.Inspector) : null,
                 targeting=World.GetExistingSystemManaged<MW.EditorTools.Modules.Targeting.EditorTargetingTool>()?.GetState()
             };
             var serializedState = Newtonsoft.Json.JsonConvert.SerializeObject(state);

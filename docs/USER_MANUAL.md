@@ -57,7 +57,9 @@ Surface replacement needs a unique match between the live surface and its source
 
 1. Open the **Props** browser and choose a fence piece.
 2. Select straight **Line** in the native **Tool Mode** row.
-3. Turn on the **End-to-End** icon under **Snapping**, then draw the line.
+3. Under **Snapping**, turn off **Snap to Distance**, turn on **End-to-End**, then draw the line.
+
+**Snap to Distance** can make a drag that should fit one piece place two. Keep it off while using End-to-End.
 
 End-to-End fits whole pieces along a straight line using the prop geometry. It places them edge-to-edge without stretching or adding a partial piece. The last whole piece can leave unused space at the line end. Ordinary spacing and curved placement use their usual tools. If End-to-End is unavailable, check that a prop is selected in the Props browser and straight Line mode is active.
 
@@ -124,13 +126,13 @@ Use the color wheel or enter **Hue**, **Saturation** and **Brightness** directly
 
 ### Probability and foliage age
 
-1. Open **Tools â†’ Probability** and select **Foliage**, **Props**, or both.
-2. Review the number of bound placements the action will affect. **Set to 100%** sets the probability for the checked types on the current asset. To reuse a specific probability, choose a displayed value, click **Copy**, then use **Replace all** on the checked types.
-3. Use **Restore previous values** when available to restore the prior values from that probability batch.
+Open **Tools → Probability** in the MW Editor Tools window.
 
-**Preserve Age on All Foliage** enables the Preserve Age setting on eligible foliage bound to the current asset. It leaves the actual ages, probabilities, transforms and other properties unchanged.
+- **Selected Element Probability** shows the name and current probability of the selected bound prop or foliage placement. Enter a whole percentage from 0 to 100, or leave the selection's percentage in the field, then click **Copy Probability**. **Paste Probability** applies the copied value to the selected placement. **Paste All of Type** applies it to every bound placement of that exact prefab on the current asset.
+- **Set All** applies 100% or the copied percentage to all bound placements in the checked categories, **Foliage** and **Props**.
+- **Preserve Age** turns the setting on or off for all eligible foliage on the current asset. Both actions leave the stored ages, probabilities, transforms and other properties unchanged.
 
-![Choose bound placement types, review the affected count and find Preserve Age on All Foliage beside Set to 100%.](screenshots/probability.png)
+**Restore Previous Values** restores the most recent probability change on the asset.
 
 ### Asset overview
 
@@ -160,7 +162,7 @@ Configure Hide / show UI and the optional browser shortcuts. Backquote toggles t
 | Alt+S | Surfaces |
 | Alt+L | Lights |
 
-Browser shortcuts are disabled by default. Turn on **Enable browser shortcuts** before using the defaults, or record your own bindings. If a shortcut fails, check the option and leave any text field, dialog or shortcut recorder before trying again.
+Category shortcuts are disabled by default. Turn on **Enable browser shortcuts** before using those defaults, or record your own bindings. **Search Browser** is enabled separately by default. Press **Ctrl+Shift+S** to open the browser, select **All** and focus its search field. Change the binding or turn off **Enable Search Browser shortcut** under **Keyboard Shortcuts → Browser shortcuts**, then click **Apply changes**. If a shortcut fails, check its option and leave any text field, dialog or shortcut recorder before trying again.
 
 ![Enable and configure Hide / show UI and the seven browser shortcuts.](screenshots/keyboard-shortcuts.png)
 

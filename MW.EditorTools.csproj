@@ -3,21 +3,30 @@
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>MW.EditorTools</AssemblyName>
     <RootNamespace>MW.EditorTools</RootNamespace>
-    <Version>0.4.292</Version>
+    <Version>0.4.312</Version>
     <LangVersion>latest</LangVersion>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**/bin/**;tests/**/obj/**</DefaultItemExcludes>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GamePath Condition="'$(GamePath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II</GamePath>
     <ManagedPath>$(GamePath)\Cities2_Data\Managed</ManagedPath>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="System.IO.Compression;System.IO.Compression.FileSystem" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedPath)\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="src/**/*.cs" />
+    <Compile Include="tools/asset-isolation/StoragePaths.cs" />
+    <EmbeddedResource Include="$(BaseIntermediateOutputPath)$(Configuration)/MWAssetSwitch.exe" LogicalName="MWAssetSwitch.exe" />
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
-    <Reference Include="Game;Colossal.Collections;Colossal.Core;Colossal.Logging;Colossal.UI;Colossal.UI.Binding;Colossal.Localization;Colossal.IO.AssetDatabase;Colossal.AssetPipeline;Colossal.Mathematics;Unity.Entities;Unity.Collections;Unity.Mathematics;Unity.InputSystem;UnityEngine.JSONSerializeModule;UnityEngine.CoreModule;UnityEngine.AnimationModule;netstandard">
+    <Reference Include="Game;Colossal.Collections;Colossal.Core;Colossal.Logging;Colossal.UI;Colossal.UI.Binding;Colossal.Localization;Colossal.IO.AssetDatabase;Colossal.AssetPipeline;Colossal.PSI.Common;Colossal.PSI.PdxSdk;ICSharpCode.SharpZipLib;Colossal.Mathematics;Unity.Entities;Unity.Collections;Unity.Mathematics;Unity.InputSystem;UnityEngine.JSONSerializeModule;UnityEngine.CoreModule;UnityEngine.AnimationModule;netstandard">
       <HintPath>$(ManagedPath)\%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <Target Name="BuildAssetSwitch" BeforeTargets="PrepareResources">
+    <Csc Sources="tools/asset-isolation/LocalFolders.cs;tools/asset-isolation/GameProcess.cs;tools/asset-isolation/Switch.cs;tools/asset-isolation/StoragePaths.cs"
+         TargetType="winexe" OutputAssembly="$(BaseIntermediateOutputPath)$(Configuration)/MWAssetSwitch.exe"
+         References="$(SystemRoot)/Microsoft.NET/Framework64/v4.0.30319/mscorlib.dll;$(SystemRoot)/Microsoft.NET/Framework64/v4.0.30319/System.dll;$(SystemRoot)/Microsoft.NET/Framework64/v4.0.30319/System.Windows.Forms.dll;$(SystemRoot)/Microsoft.NET/Framework64/v4.0.30319/System.Drawing.dll" NoStandardLib="true" Optimize="true" />
+  </Target>
 </Project>
 
 

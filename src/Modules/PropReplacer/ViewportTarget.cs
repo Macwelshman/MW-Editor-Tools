@@ -16,6 +16,12 @@ namespace MW.EditorTools.Modules.PropReplacer
             internal ViewportHitNotReady(Entity expected,DefaultToolSystem tool):base("Waiting for the native viewport highlight to agree with the cursor."){Expected=expected;Tool=tool;}
         }
         private Entity? requiredViewportHit;
+        internal ObjectSubObjectInfo SelectedBoundObject(PrefabBase asset)
+        {
+            var row = ReadNativeElement(NativeElementEntity());
+            return row != null && ReferenceEquals(row.Root, asset) ? row.Value as ObjectSubObjectInfo : null;
+        }
+
         private Entity NativeElementEntity()
         {
             var tools=World.GetExistingSystemManaged<ToolSystem>();
