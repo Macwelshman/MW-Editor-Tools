@@ -11,7 +11,7 @@ namespace MWEditorToolsInstaller {
         public static int Main(string[] args){try{
             if(args.Length!=3||!Path.IsPathRooted(args[0]))throw new Exception("Supply a new absolute test directory and linked-target fixtures.");
             var root=Path.GetFullPath(args[0]);if(Directory.Exists(root))throw new Exception("Test directory must not exist.");Directory.CreateDirectory(root);
-            var payload=InstallerCore.ReadPayload();Check(payload.Length==25,"actual embedded payload count");
+            var payload=InstallerCore.ReadPayload();Check(payload.Length==24,"actual embedded payload count");
             var linkedBefore=Tree(args[1]);Refuses(()=>InstallerCore.Install(args[1],payload,()=>false),"junction refusal");Check(Tree(args[1])==linkedBefore,"junction target changed");
             Refuses(()=>InstallerCore.Install(args[2],payload,()=>false),"standalone Environment junction refusal");Check(!Directory.Exists(args[2])&&Tree(args[1])==linkedBefore,"legacy junction refusal touched destination or source");
             var clean=Target(root,"fresh");var result=InstallerCore.Install(clean,payload,()=>false);Check(result.Backup==null&&result.Files==payload.Length,"fresh install");foreach(var file in payload)Check(InstallerCore.Hash(File.ReadAllBytes(Path.Combine(clean,file.Name)))==file.Hash,"fresh checksum "+file.Name);

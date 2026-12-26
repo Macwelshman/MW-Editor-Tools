@@ -1,13 +1,15 @@
 # MW Editor Tools
 
-Tools for the **Cities: Skylines II Asset Editor**. This checkout is **0.4.292**. Published packages and their compatibility notes are available from the [project releases](https://github.com/Macwelshman/MW-Editor-Tools/releases).
+Tools for the **Cities: Skylines II Asset Editor**. This checkout is **0.4.312**. Published packages and their compatibility notes are available from the [project releases](https://github.com/Macwelshman/MW-Editor-Tools/releases).
 
-**[User manual](docs/USER_MANUAL.md)** Â· **[PDF manual](output/pdf/MW-Editor-Tools-User-Manual-0.4.292.pdf)**
+**[User manual](docs/USER_MANUAL.md)** · **[PDF manual](output/pdf/MW-Editor-Tools-User-Manual-0.4.312.pdf)**
 
 Close Cities: Skylines II before installing a package. The Windows installer backs up the existing mod folder and verifies the installed files. The manual includes ZIP installation and rollback instructions.
 
-## Whatâ€™s in this build
+## What’s in this build
 
+- **[Package](docs/USER_MANUAL.md#build-and-check-a-package)** creates packages or appends prefabs to an existing one. Scan dependencies, save reusable rules and check for local references before sharing.
+- **[Tools → Local assets](docs/USER_MANUAL.md#test-without-local-assets)** lets you test subscribed packs without your local imports and packages. Isolation and restoration take effect after you exit the game. Use a test city.
 - **End-to-End snapping** fits whole fence pieces along straight Line Tool placements from the Props browser. Turn off **Snap to Distance** before enabling **End-to-End** so a drag sized for one piece places one.
 - **Probability** can set bound foliage or prop placement probability on the selected asset. **Preserve Age on All Foliage** enables the age-preservation setting for eligible foliage in that asset.
 - **Replace** swaps eligible bound elements. Choose a replacement in the browser and activate **Replace** under **Tool Mode**. Click for one placement or Shift-click for all compatible matches on the current asset. [Replace instructions and screenshots](docs/USER_MANUAL.md#replace-and-viewport-targeting)
@@ -20,9 +22,9 @@ General Undo and Redo are disabled and their controls have been removed from the
 
 ## Open and configure
 
-In the Asset Editor, click the colored **MW Editor Tools** diamond. The window has **Replace**, **Components**, **Colors** and **Tools** tabs. Drag the header to move it. Select an editable asset or mesh in **Object Info** for asset-specific commands.
+In the Asset Editor, click the colored **MW Editor Tools** diamond. The window has **Replace**, **Components**, **Colors**, **Tools** and **Package** tabs. Drag the header to move it. Select an editable asset or mesh in **Object Info** for asset-specific commands.
 
-Set keyboard bindings in **Options â†’ MW Editor Tools â†’ Keyboard Shortcuts** and choose **Apply changes**. Browser shortcuts are disabled by default.
+Set keyboard bindings in **Options → MW Editor Tools → Keyboard Shortcuts** and choose **Apply changes**. Browser shortcuts are disabled by default.
 
 | Shortcut | Browser category |
 |---|---|
@@ -34,7 +36,7 @@ Set keyboard bindings in **Options â†’ MW Editor Tools â†’ Keyboard Sh
 | Alt+S | Surfaces |
 | Alt+L | Lights |
 
-Backquote toggles the editorâ€™s free-camera UI. Escape returns to the normal editor view.
+Backquote toggles the editor’s free-camera UI. Escape returns to the normal editor view.
 
 ## Build and checks
 

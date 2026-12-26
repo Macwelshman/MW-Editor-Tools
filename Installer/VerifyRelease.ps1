@@ -1,8 +1,8 @@
-param([string]$ReleaseDirectory=(Join-Path $PSScriptRoot '../outputs/installer-0.4.292'),[string]$InstalledFolder)
+param([string]$ReleaseDirectory=(Join-Path $PSScriptRoot '../outputs/installer-0.4.312'),[string]$InstalledFolder)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath($ReleaseDirectory)
 $payload=Join-Path $root 'MWEditorTools'
-$exe=Join-Path $root 'MWEditorTools-0.4.292-Setup.exe'
+$exe=Join-Path $root 'MWEditorTools-0.4.312-Setup.exe'
 $assembly=[Reflection.Assembly]::LoadFile($exe)
 $manifestEntries=@(Get-Content -LiteralPath (Join-Path $root 'payload.manifest') | Where-Object {$_})
 foreach($line in $manifestEntries){
@@ -12,7 +12,7 @@ foreach($line in $manifestEntries){
  try{if([BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -ne $parts[1]){throw 'Installer embedded hash mismatch'}}finally{$sha.Dispose();$stream.Dispose()}
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip=Join-Path $root 'MWEditorTools-0.4.292.zip'
+$zip=Join-Path $root 'MWEditorTools-0.4.312.zip'
 $archive=[IO.Compression.ZipFile]::OpenRead($zip)
 try{
  $entries=@($archive.Entries | Where-Object Name)

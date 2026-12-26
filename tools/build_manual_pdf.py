@@ -10,7 +10,7 @@ from reportlab.lib.pagesizes import A4
 from pypdf import PdfReader
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='0.4.292'
+VERSION='0.4.312'
 OUT=ROOT/f'output/pdf/MW-Editor-Tools-User-Manual-{VERSION}.pdf'
 OUT.parent.mkdir(parents=True,exist_ok=True)
 for name,file in [('Body','calibri.ttf'),('BodyBold','calibrib.ttf'),('BodyItalic','calibrii.ttf')]:
@@ -107,7 +107,7 @@ story = [
     Paragraph('Contents',styles['h2']),
 ]
 toc=TableOfContents();toc.levelStyles=[styles['toc']];story += [toc,PageBreak()]
-new_page_sections = {'Replace and viewport targeting','Straight fences with End-to-End','Components','Colors','Tools','Workspace saving'}
+new_page_sections = {'Replace and viewport targeting','Straight fences with End-to-End','Components','Colors','Tools','Build and check a package','Test without local assets','Workspace saving'}
 new_page_subsections = {'Replace with a copied element','Select fields','Localization','Pack priorities','Review the preview','Color picker','Asset overview','Tools options'}
 i=0
 while i<len(lines) and lines[i]!='## Install or update':i+=1

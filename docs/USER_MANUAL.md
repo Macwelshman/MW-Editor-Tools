@@ -1,6 +1,6 @@
 # MW Editor Tools User Manual
 
-Version **0.4.292** Â· Cities: Skylines II Asset Editor
+Version **0.4.312** · Cities: Skylines II Asset Editor
 
 ## Install or update
 
@@ -15,14 +15,15 @@ The installer reports the location of its backup. To roll back the mod, close th
 
 ## Open the window
 
-Click the colored **MW Editor Tools** diamond in the Asset Editor. Drag the window by its header to move it. Use **Options â†’ MW Editor Tools â†’ Tools â†’ Reset window position** if it opens out of view. For asset-specific tools, select an editable asset or mesh in **Object Info**.
+Click the colored **MW Editor Tools** diamond in the Asset Editor. Drag the window by its header to move it. Use **Options → MW Editor Tools → Tools → Reset window position** if it opens out of view. For asset-specific tools, select an editable asset or mesh in **Object Info**.
 
 | Tab | What it does |
 |---|---|
 | Replace | Swap supported bound elements, search for replacements and choose elements for viewport placement. |
 | Components | Copy component settings, edit localization and number pack priorities. |
 | Colors | Edit channel palettes and transfer color settings. |
-| Tools | Manage bound placement probabilities and review an asset overview. |
+| Tools | Manage bound placement probabilities, review asset details and isolate local assets. |
+| Package | Create or extend packages and check what recipients need. |
 
 Use an editable copy when trying a batch operation. General Undo and Redo are disabled in this build.
 
@@ -70,7 +71,7 @@ End-to-End fits whole pieces along a straight line using the prop geometry. It p
 ### Copy component settings
 
 1. Select the source asset in **Object Info**. Use the selection checkboxes on the component headers to choose the components you want to copy.
-2. Open **Components â†’ Copy & paste**. Use **Copy selected** for the checked components, or **Copy all** for every supported component.
+2. Open **Components → Copy & paste**. Use **Copy selected** for the checked components, or **Copy all** for every supported component.
 
 ![The checkbox on each native component header selects it for copying. Object Sub Objects is shown expanded in this example.](screenshots/object-info.png)
 
@@ -85,13 +86,13 @@ The report identifies skipped or incompatible settings. **Recover** is specific 
 
 ### Localization
 
-Open **Components â†’ Localization**. Copy and paste the asset name and description separately. To add a missing entry, open its entry form, enter the **Language ID** such as `en-US`, enter the text and use the corresponding add button. Confirm that the name and description display as expected before saving.
+Open **Components → Localization**. Copy and paste the asset name and description separately. To add a missing entry, open its entry form, enter the **Language ID** such as `en-US`, enter the text and use the corresponding add button. Confirm that the name and description display as expected before saving.
 
 ![Read, copy and edit the localized name and description by language ID.](screenshots/localization.png)
 
 ### Pack priorities
 
-1. Open **Components â†’ Pack priorities** and click **Scan workspace**.
+1. Open **Components → Pack priorities** and click **Scan workspace**.
 2. Use **Find pack assets** and the selection controls to choose the assets to number.
 3. Enter **Start priority** and **Increment**, then click **Preview priorities**.
 ![Scan and filter workspace assets before choosing the numbering start and increment.](screenshots/pack-workspace.png)
@@ -136,9 +137,36 @@ Open **Tools → Probability** in the MW Editor Tools window.
 
 ### Asset overview
 
-Open **Tools â†’ Asset overview** for the current assetâ€™s type, plot size, spawnable zone and level, pack, localization, bound element counts and color variation summary. **View colors** opens the Colors tab when offered. For diagnostics that need a network connection, place the asset on a suitable network and read the **Issues** section again.
+Open **Tools → Asset overview** for the current asset’s type, plot size, spawnable zone and level, pack, localization, bound element counts and color variation summary. **View colors** opens the Colors tab when offered. For diagnostics that need a network connection, place the asset on a suitable network and read the **Issues** section again.
 
 ![Review asset metadata, bound element counts, color variations and diagnostics.](screenshots/asset-overview.png)
+
+## Build and check a package
+
+1. Open **Package** and choose **Create Package** or **Append Package**. Search **Available Prefabs**, select the items you want and click **Add Selected**. Review **Added Prefabs**. Collapsing either list keeps your selection.
+2. For a new package, enter a name and choose whether to back up the source assets. When appending, select the existing package. Leave the output filename blank to update it in place, or enter a new name to keep the original. For an in-place update, enable **Save a backup ZIP before appending** and check the backup location.
+3. In **Dependency Manager**, choose **Scan dependencies**. Published matches default to **Required external**. Use **Add Package Dependency** to set an override. A package cannot depend on itself.
+4. Review the rules below, then choose **Create** or **Append**. If prompted to overwrite, check the destination first.
+5. In **Package Overview**, select the result and run **Check for Sharing**. Review archive errors, duplicate IDs and prefab references. Resolve references that rely on local assets and tell recipients which mods and DLC they need.
+
+### Choose dependency rules
+
+- **Embedded** includes the content in the package. Only include content you have permission to distribute.
+- **Required external** keeps the dependency separate. Recipients need the supplying package.
+- **Optional external** allows recipients to go without the supplying package. Only use this when missing assets are acceptable.
+
+Use **Save profile** to reuse a set of rules. **Load profile** replaces your current rules. Profiles omit prefab selections and scan results. Use **Rescan** to check the current build.
+
+## Test without local assets
+
+A subscribed pack can look complete on your computer because it uses files from your own imports. Use **Tools → Local assets** to check it in a test city. **Avoid saving an existing city while assets are missing.**
+
+1. Choose **Isolate local assets**, then **Apply on exit**. You can still choose **Cancel scheduled change** before quitting.
+2. Save your work and close Explorer windows and applications using `ImportedData` or `.packages`. Exit the game completely. The helper moves those folders to the storage location shown in the panel. Saves, mods and subscriptions stay in place.
+3. After the switch finishes, reopen the game and test the subscribed pack. Check for missing prefabs or textures.
+4. Return to **Tools → Local assets**, choose **Restore local assets** and confirm **Apply on exit**. Exit again and wait for the restore to finish before reopening. Files created during testing stay in a separate test folder.
+
+If the switch was interrupted, use the restore control in the panel. With the game closed, you can also run `MWAssetSwitch.exe` from the displayed storage folder. Restore your originals before uninstalling the mod.
 
 ## Workspace saving
 
@@ -146,7 +174,7 @@ Use **Save All** in the workspace footer to save eligible unlocked assets, inclu
 
 ## Options and shortcuts
 
-Open **Options â†’ MW Editor Tools**. Click **Apply changes** to save edits across all three tabs.
+Open **Options → MW Editor Tools**. Click **Apply changes** to save edits across all three tabs.
 
 ### Keyboard Shortcuts
 
